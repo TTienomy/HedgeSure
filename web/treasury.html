@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HedgeSure · Treasury &amp; Liquidity</title><link rel="stylesheet" href="style.css"><script defer src="treasury.js"></script></head>
+<body><header class="top"><div class="brand"><div class="logo">H</div><div><strong>HedgeSure</strong><small>Treasury &amp; liquidity · v0.5</small></div></div><a href="/decision.html">FX decision lab ↗</a><a href="/routing.html">Settlement routing ↗</a><span id="mode" class="badge amber">Synthetic demo</span><a href="/">Risk workspace</a></header>
+<div class="shell"><aside class="side"><h2>Funding scenario</h2><form id="treasury-form">
+<label>Data mode<select name="source"><option value="demo">Demo · synthetic</option><option value="real">Real · ECB + ERA5</option></select></label>
+<label>Scenario preset<select id="preset"><option value="base">Base</option><option value="thin">Thin liquidity / no weekly funding</option><option value="late">14-day receipt mismatch</option><option value="stress">USD rail stress</option></select></label>
+<label>Weekly operating budget (GBP)<input name="weekly_budget_gbp" type="number" min="0" value="2500" required></label>
+<label>Opening buffer (GBP)<input name="opening_buffer_gbp" type="number" min="0" value="5000" required></label>
+<label>Dynamic reserve cap (GBP)<input name="buffer_cap_gbp" type="number" min="0" value="25000" required></label>
+<label>Credit line (GBP)<input name="credit_limit_gbp" type="number" min="0" value="30000" required></label>
+<div class="split"><label>Borrow rate (%)<input name="borrowing_rate" type="number" min="0" max="100" value="8" step=".1" required></label><label>Capital hurdle (%)<input name="capital_rate" type="number" min="0" max="100" value="6" step=".1" required></label></div>
+<label>Initial margin (%)<input name="initial_margin_rate" type="number" min="0" max="100" value="2" step=".1" required></label>
+<label class="check"><input name="variation_margin" type="checkbox" checked> Prior-fixing variation margin</label>
+<label>Receipt maturity delay (days)<select name="receipt_delay_days"><option>0</option><option selected>7</option><option>14</option></select></label>
+<label>Same-maturity receipts (%)<input name="matched_receipt_share" type="number" min="0" max="100" value="50" required></label>
+<label>Bank posting lag (business days)<input name="bank_receipt_lag" type="number" min="0" max="5" value="1" required></label>
+<div class="split"><label>USD rail fee (bps)<input name="stablecoin_fee_bps" type="number" min="0" value="10" step=".1" required></label><label>Haircut (bps)<input name="stablecoin_haircut_bps" type="number" min="0" value="0" step=".1" required></label></div>
+<button id="run" type="submit">Run treasury replay →</button></form><div id="status" role="status"></div>
+<p class="note">Five locations, 10,000 native units per policy, D-series assumptions unchanged; edit the complete scenario through CLI. External capital and rail terms are hypothetical.</p></aside>
+<main><div class="intro"><div><h1>Treasury &amp; liquidity engine</h1><p>Evaluate funding needs, collateral capacity and settlement cost on the same weekly insurance book.</p></div><button id="export" class="secondary" disabled>Export metrics CSV</button></div>
+<div id="error" role="alert" hidden></div><div id="panel" hidden>
+<div class="kpis" id="kpis"></div>
+<section class="card"><div class="sectionhead"><div><h2>Daily funding profile</h2><p id="scope"></p></div><label>Metric<select id="metric"><option value="peak_funding_need_gbp">Peak funding requirement</option><option value="closing_debt_gbp">Closing debt</option><option value="collateral_gbp">Collateral held</option><option value="closing_balance_gbp">Net cash balance</option><option value="reserve_allocation_gbp">Reserve capital allocation</option></select></label></div><div id="legend"></div><canvas id="chart" aria-label="Daily treasury profile" role="img"></canvas></section>
+<section class="card"><h2>Strategy comparison</h2><p>Economic cost includes FX-related costs, financing, capital opportunity cost and rail costs; external budgets are not counted as revenue.</p><div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Economic cost</th><th>Extra vs T0</th><th>Peak funding</th><th>Peak collateral</th><th>Line breach days</th><th>Closing debt</th><th>FX ES95</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="card"><h2>Cost-to-benefit attribution</h2><p>Positive differences mean the candidate saves cost or reduces required funding.</p><div class="tablewrap"><table><thead><tr><th>Comparison</th><th>Economic saving</th><th>Peak reduction</th><th>Interest saving</th><th>Intraday saving</th><th>Capital cost saving</th><th>Rail cost saving</th></tr></thead><tbody id="comparisons"></tbody></table></div></section>
+<section class="card"><h2>Assumptions and limitations</h2><ul id="warnings"></ul></section>
+</div></main></div></body></html>

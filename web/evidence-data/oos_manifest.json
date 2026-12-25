@@ -1,0 +1,241 @@
+{
+  "protocol": {
+    "protocol_id": "HedgeSure-2026-temporal-holdout-v1",
+    "development_cohorts": [
+      "2020-01-06",
+      "2025-12-08"
+    ],
+    "training_cutoff_exclusive": "2020-01-01",
+    "evaluation_cohorts": [
+      "2026-02-02",
+      "2026-08-17"
+    ],
+    "weekly_cohort_count": 29,
+    "historical_cache_cutoff": "2026-01-16",
+    "extension_end": "2026-09-30",
+    "locations": "Cologne,Paris,Dublin,Miami,Houston",
+    "underlying": "D9",
+    "bank_lines_gbp": [
+      3750,
+      5125
+    ],
+    "sponsor_cap_gbp": 0,
+    "policies": [
+      "S0",
+      "S4",
+      "S5",
+      "S5B"
+    ],
+    "s5_buffer_gbp": 250,
+    "s5_floor_bps": 100,
+    "s5_use_prior_low": true,
+    "s5b_buffer_gbp": 250,
+    "s5b_floor_bps": 0,
+    "s5b_use_prior_low": false,
+    "terms": [
+      {
+        "bank_lag": 3,
+        "fee_bps": 10
+      },
+      {
+        "bank_lag": 1,
+        "fee_bps": 10
+      },
+      {
+        "bank_lag": 5,
+        "fee_bps": 10
+      },
+      {
+        "bank_lag": 3,
+        "fee_bps": 25
+      }
+    ],
+    "valuations": [
+      "par_control",
+      "historical_close",
+      "historical_low"
+    ],
+    "primary_pair": {
+      "benchmark": [
+        "S0",
+        5125
+      ],
+      "candidate": [
+        "S5",
+        3750
+      ],
+      "bank_lag": 3,
+      "fee_bps": 10
+    },
+    "primary_endpoints": [
+      "all_three_feasible",
+      "worst_scenario_incremental_settlement_cost",
+      "worst_peak_shortfall"
+    ],
+    "prespecified_paths": 96,
+    "initialization": "Separate new 29-cohort book, same modeled initial funding and capital rules; not continuous live book.",
+    "interpretation": "Freeze before evaluating new data. Do not select an alternative winner from this test. Historical lows are adverse marks, not realized fills. This 29-week temporal holdout is limited; not prospective evidence."
+  },
+  "protocol_sha256": "b325481cfa21db89beb443df26b9d3325e257b98cd80d4a73423cedba789252d",
+  "source": "real",
+  "complete": true,
+  "code_sha256": {
+    "oos_suite.py": "7437b7fafbd1a9ad876ad193bfc622985c531d2224c1f11a23ae15630846a559",
+    "risk_suite.py": "231408f1da3bc3dad467dd6d95f24e46ae8caf01ee4fc14ecec98650a6c58622",
+    "hedgesure/__init__.py": "8ff203aaad3677b01efa1128c6d43caf0fde013742f04fe6bee204fc456f6a3c",
+    "hedgesure/data.py": "ba394659132980b4935f3b6f7ce1905eb75f3b75bf57c1b074a91afed6f1c115",
+    "hedgesure/decision.py": "db14ee1501cee2e09fa41a78def1d728663cc5a41707ab71080d7b89729c1829",
+    "hedgesure/depeg.py": "93fd44bc3492c224e9daea244cb1c165369b05da3c3905819f8ef69f4b986095",
+    "hedgesure/engine.py": "bd53a4ce6556b621bbb79e2be2927d9c2d180f7df690e210225af504fe5dfe75",
+    "hedgesure/portfolio.py": "6ce8b06a6022d4eeaab9d0d2755506c94a6e5c1a0f6f7be61ab54fde254f8ebf",
+    "hedgesure/research.py": "03347773be3117d110495f2cc5f8a13fadaf673f71fcc64dbc1319d33a6c3b4d",
+    "hedgesure/rolling.py": "d7b8e1ff65bbb191e5a94aaf9156d05863ea559ffde96689e6926f5f180f627d",
+    "hedgesure/settlement.py": "0c90d11c9f44115275684c286b85fa929228cc58904fe3c85c39ddce6b815010",
+    "hedgesure/sponsor.py": "2d94f8c7bf700d9eb46b960772245de3d500aa9aea00ac906e8ae181fa292665",
+    "hedgesure/treasury.py": "3cc2de6ce929c258212bee2bf365b20cae8547fad313d4e1265b1075d35d7912"
+  },
+  "input_cache": {
+    "source": "real",
+    "old_sha256": {
+      "Cologne": "cc53ab8f4f01471c0adee02003b55efde0c7b8082d9c02482e94a1677d4b8948",
+      "Paris": "706f90b715b066652f0cd9e97d9c4f85cf1a07a0513547dce1b61523c5a6ef99",
+      "Dublin": "4e48decf6f11e4a2fa6c0309dad28f9009f4d2d33eacc682a19588b9a7a6c353",
+      "Miami": "0a53a4aed6a3c9f72526afac487e5de72125da4d4e58185eaec28ec3c5964089",
+      "Houston": "618a4f8be3c00b11de1d1b2a2ab853b931e63730e5e52689384228fc9b406849"
+    },
+    "extended_sha256": {
+      "Cologne": "f9709ca12eaf88c3f4e5da44dbb00e7d88fe7c3c141473be36fad45f4441a50b",
+      "Paris": "2f9f67552372479638e7fa50b402498026179c83e564fff50c9750d743d5f11c",
+      "Dublin": "218187602d7381858f1b36792746e4de8a44bdd40a567583282c25fac7dbbdfa",
+      "Miami": "78072a7a2cc1a0ea31fa6ca66214adab8b5af50bc8efd3ce753bd99f40752a87",
+      "Houston": "7db823fcb1c1cc09d9e641c61978e007a789f7230cb85e9c28cc73413fb09ee3"
+    },
+    "extension_sources": {
+      "Cologne": {
+        "weather": "https://archive-api.open-meteo.com/v1/archive?latitude=50.9375&longitude=6.9603&start_date=2026-01-17&end_date=2026-09-30&daily=precipitation_sum&timezone=Europe%2FBerlin&models=era5",
+        "eur_gbp": "https://data-api.ecb.europa.eu/service/data/EXR/D.GBP.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata",
+        "eur_usd": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata"
+      },
+      "Paris": {
+        "weather": "https://archive-api.open-meteo.com/v1/archive?latitude=48.8566&longitude=2.3522&start_date=2026-01-17&end_date=2026-09-30&daily=precipitation_sum&timezone=Europe%2FParis&models=era5",
+        "eur_gbp": "https://data-api.ecb.europa.eu/service/data/EXR/D.GBP.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata",
+        "eur_usd": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata"
+      },
+      "Dublin": {
+        "weather": "https://archive-api.open-meteo.com/v1/archive?latitude=53.3498&longitude=-6.2603&start_date=2026-01-17&end_date=2026-09-30&daily=precipitation_sum&timezone=Europe%2FDublin&models=era5",
+        "eur_gbp": "https://data-api.ecb.europa.eu/service/data/EXR/D.GBP.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata",
+        "eur_usd": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata"
+      },
+      "Miami": {
+        "weather": "https://archive-api.open-meteo.com/v1/archive?latitude=25.7617&longitude=-80.1918&start_date=2026-01-17&end_date=2026-09-30&daily=precipitation_sum&timezone=America%2FNew_York&models=era5",
+        "eur_gbp": "https://data-api.ecb.europa.eu/service/data/EXR/D.GBP.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata",
+        "eur_usd": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata"
+      },
+      "Houston": {
+        "weather": "https://archive-api.open-meteo.com/v1/archive?latitude=29.7604&longitude=-95.3698&start_date=2026-01-17&end_date=2026-09-30&daily=precipitation_sum&timezone=America%2FChicago&models=era5",
+        "eur_gbp": "https://data-api.ecb.europa.eu/service/data/EXR/D.GBP.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata",
+        "eur_usd": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2026-01-17&endPeriod=2026-09-30&format=csvdata"
+      }
+    },
+    "extension_start": "2026-01-17",
+    "extension_end": "2026-09-30",
+    "prefix_preserved": true
+  },
+  "training_signature": {
+    "train_n": 518,
+    "thresholds": {
+      "Cologne": [
+        36.730000000000004,
+        0.10038610038610038
+      ],
+      "Paris": [
+        31.53,
+        0.10038610038610038
+      ],
+      "Dublin": [
+        35.35,
+        0.10038610038610038
+      ],
+      "Miami": [
+        48.980000000000004,
+        0.10038610038610038
+      ],
+      "Houston": [
+        55.660000000000004,
+        0.10038610038610038
+      ]
+    },
+    "frozen_volatility": {
+      "EUR": {
+        "variance": 5.0854946539085485e-05,
+        "sample_n": 104,
+        "last_settlement": "2019-12-30"
+      },
+      "USD": {
+        "variance": 7.65537011801606e-05,
+        "sample_n": 104,
+        "last_settlement": "2019-12-30"
+      }
+    }
+  },
+  "training_signature_identical": true,
+  "valuation_provenance": {
+    "par_control": {
+      "source": "Kraken USDC/USD daily OHLCVT",
+      "sha256": "5d79bc4a9c0b4e85461f139b43b0bd3d240178ec0b52359eba35b406b56bb012",
+      "first_date": "2020-01-08",
+      "last_date": "2026-09-30",
+      "rows": 2458,
+      "required_dates": 234,
+      "coverage_policy": "bank_warmup",
+      "valuation_mode": "par_control",
+      "eligible_from": "2020-02-07",
+      "warmup_usd_receipts": 0,
+      "warmup_usd_receipt_days": 0,
+      "eligible_usd_receipts": 58,
+      "lookback_days": 30,
+      "price_type": "matched hypothetical zero-haircut control; underlying price dates unchanged"
+    },
+    "historical_close": {
+      "source": "Kraken USDC/USD daily OHLCVT",
+      "sha256": "5d79bc4a9c0b4e85461f139b43b0bd3d240178ec0b52359eba35b406b56bb012",
+      "first_date": "2020-01-08",
+      "last_date": "2026-09-30",
+      "rows": 2458,
+      "required_dates": 234,
+      "coverage_policy": "bank_warmup",
+      "valuation_mode": "historical_close",
+      "eligible_from": "2020-02-07",
+      "warmup_usd_receipts": 0,
+      "warmup_usd_receipt_days": 0,
+      "eligible_usd_receipts": 58,
+      "lookback_days": 30,
+      "price_type": "daily USDC/USD close; not executable rail quote"
+    },
+    "historical_low": {
+      "source": "Kraken USDC/USD daily OHLCVT",
+      "sha256": "5d79bc4a9c0b4e85461f139b43b0bd3d240178ec0b52359eba35b406b56bb012",
+      "first_date": "2020-01-08",
+      "last_date": "2026-09-30",
+      "rows": 2458,
+      "required_dates": 234,
+      "coverage_policy": "bank_warmup",
+      "valuation_mode": "historical_low",
+      "eligible_from": "2020-02-07",
+      "warmup_usd_receipts": 0,
+      "warmup_usd_receipt_days": 0,
+      "eligible_usd_receipts": 58,
+      "lookback_days": 30,
+      "price_type": "daily USDC/USD intraday minimum; adverse valuation scenario, not execution price"
+    }
+  },
+  "calendar_start": "2026-01-30",
+  "calendar_end": "2026-09-28",
+  "prior_ledger_end": "2026-01-19",
+  "cohort_count": 29,
+  "usd_receipt_days": 31,
+  "lowest_usdc_low_on_receipt_date": 0.997,
+  "usd_receipt_days_low_below_0995": 0,
+  "policy_paths": 96,
+  "settings": 32
+}

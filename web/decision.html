@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HedgeSure · Cost-aware decision lab</title><link rel="stylesheet" href="style.css"><script defer src="decision.js"></script></head>
+<body><header class="top"><div class="brand"><div class="logo">H</div><div><strong>HedgeSure</strong><small>Treasury decision lab · v0.4</small></div></div><a href="/portfolio.html">Portfolio lab ↗</a><a href="/treasury.html">Liquidity lab ↗</a><a href="/routing.html">Settlement routing ↗</a><span class="badge amber" id="mode">Synthetic demo</span><a href="/">Risk workspace</a></header>
+<div class="shell"><aside class="side"><h2>Decision settings</h2><form id="decision-form">
+<label>Data mode<select name="source"><option value="demo">Demo · synthetic</option><option value="real">Real · ECB + ERA5</option></select></label>
+<label>Policy locations</label><div class="location-picker" id="locations">
+<label><input type="checkbox" value="Cologne" checked> Cologne · EUR</label><label><input type="checkbox" value="Bonn"> Bonn · EUR</label><label><input type="checkbox" value="Aachen"> Aachen · EUR</label><label><input type="checkbox" value="Paris" checked> Paris · EUR</label><label><input type="checkbox" value="Dublin" checked> Dublin · EUR</label><label><input type="checkbox" value="Miami" checked> Miami · USD</label><label><input type="checkbox" value="Houston" checked> Houston · USD</label>
+</div>
+<label>Limit per policy (native)<input name="payout" type="number" min="1" max="100000000" value="10000" required></label>
+<label>Threshold percentile<select name="percentile"><option value=".9">90th</option><option value=".95">95th</option><option value=".8">80th</option></select></label>
+<label>Risk tolerance (GBP) τ<input name="risk_tolerance_gbp" type="number" min=".01" step=".1" max="10000000" value="50" required></label>
+<label>Volatility lookback (settled weeks)<input name="vol_lookback" type="number" min="20" max="520" value="104" required></label>
+<label>Claim payment extension (days)<select name="settlement_delay_days"><option value="7">7</option><option value="3">3</option><option value="0">0</option></select></label>
+<label>Booked receipts (% limit)<input name="receivable_ratio" type="number" min="0" max="100" value="10" required></label>
+<label>Late receipt delay (days)<select name="receipt_delay_days"><option value="0">0 · all matched</option><option value="7">7</option><option value="14">14</option></select></label>
+<label>Matched receipt share (%)<input name="matched_receipt_share" type="number" min="0" max="100" value="50" required></label>
+<label>Fixed fee / order (GBP)<input name="ticket_fee_gbp" type="number" min="0" max="10000" step=".1" value="2" required></label>
+<label>Variable fee (bps)<input name="forward_fee_bps" type="number" min="0" max="1000" step=".1" value="5" required></label>
+<button id="run" type="submit">Run decision backtest →</button></form>
+<p class="note">Higher τ means larger estimated remaining risk is accepted to avoid trading fees. It is a scenario parameter, not regulatory capital. Fixed GBP/EUR/USD rates: 4/2/4%.</p>
+<div role="status" id="status"></div></aside><main>
+<div class="intro"><div><p class="eyebrow">COST-AWARE · MATURITY MATCHED</p><h1>Treasury decision engine</h1><p>Compare full rebalancing with a volatility-based no-trade band.</p></div><button id="export" class="secondary" disabled>Export metrics CSV</button></div>
+<div id="error" role="alert" hidden></div><div id="panel" hidden>
+<div class="kpis" id="kpis"></div>
+<section class="card"><h2>Incremental hedge performance</h2><p>Strict as-of D-series benchmarks. D9 and D9B use walk-forward volatility; D9F freezes the training estimate. Different from legacy P-series.</p><div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Extra vs D0</th><th>FX SD</th><th>FX ES95</th><th>SD reduction</th><th>Post orders</th><th>Fees</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="card"><h2>Marginal decision value</h2><p>Positive saving favors the candidate. A negative FX SD change means lower remaining volatility.</p><div class="tablewrap"><table><thead><tr><th>Benchmark → candidate</th><th>Cost saving</th><th>Fee saving</th><th>Historical P&amp;L difference</th><th>Post orders avoided</th><th>FX SD change</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
+<section class="card"><h2>Receipt maturity matching</h2><p>Only matched native cashflows are offset. Late receipts remain separate. Bridge proxy is not funding expense or borrowing.</p><div class="tablewrap"><table><thead><tr><th>Currency</th><th>Matched native receipts</th><th>Delayed native receipts</th><th>Claim-date net native</th><th>Max cohort bridge GBP</th><th>Max delay days</th></tr></thead><tbody id="maturity"></tbody></table></div></section>
+<section class="card"><h2>Decision audit</h2><p>Recorded estimate and action as of each post-confirmation fixing, using settled history only.</p><div class="split"><label>Invoice cohort<select id="week"></select></label><label>Strategy<select id="strategy"><option>D9</option><option>D9F</option><option>D9B</option></select></label></div><div class="tablewrap"><table><thead><tr><th>Currency</th><th>Decision date</th><th>Last mature sample</th><th>Residual before</th><th>No-trade band</th><th>Signed trade</th><th>Action</th><th>Estimated objective saving</th></tr></thead><tbody id="audit"></tbody></table></div><div id="audit-detail"></div></section>
+<section class="card"><h2>Information timing &amp; model limitations</h2><ul id="warnings"></ul></section>
+</div></main></div></body></html>

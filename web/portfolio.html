@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HedgeSure · Portfolio Treasury</title><link rel="stylesheet" href="style.css"><script defer src="portfolio.js"></script></head>
+<body>
+<header class="top"><div class="brand"><div class="logo">H</div><div><strong>HedgeSure</strong><small>Portfolio treasury lab · v0.4</small></div></div><a href="/">Single-policy lab ↗</a><a href="/decision.html">Decision lab ↗</a><a href="/treasury.html">Liquidity lab ↗</a><a href="/routing.html">Settlement routing ↗</a><span id="mode" class="badge amber">Demo · synthetic</span><a href="/">Risk workspace</a></header>
+<div class="shell"><aside class="side">
+<h2>Portfolio settings</h2>
+<form id="portfolio-form">
+<label>Data mode<select name="source"><option value="demo">Demo · synthetic</option><option value="real">Historical · ECB + ERA5</option></select></label>
+<label>Policy locations</label>
+<div class="location-picker" id="locations">
+<label><input type="checkbox" value="Cologne" checked> Cologne · EUR</label>
+<label><input type="checkbox" value="Bonn" checked> Bonn · EUR</label>
+<label><input type="checkbox" value="Aachen" checked> Aachen · EUR</label>
+<label><input type="checkbox" value="Paris"> Paris · EUR</label>
+<label><input type="checkbox" value="Dublin"> Dublin · EUR</label>
+<label><input type="checkbox" value="Miami"> Miami · USD</label>
+<label><input type="checkbox" value="Houston"> Houston · USD</label></div>
+<label>Limit per policy (local currency)<input type="number" name="payout" value="10000" min="1" max="100000000" required></label>
+<label>Threshold percentile<select name="percentile"><option value=".9">90th</option><option value=".95">95th</option><option value=".8">80th</option></select></label>
+<label>Rolling lookback weeks<input type="number" name="lookback" value="52" min="4" max="520" required></label>
+<label>Additional payment lag (days)<select name="settlement_delay_days"><option>7</option><option>3</option><option>0</option></select></label>
+<label>Per-trade fixed fee (GBP)<input type="number" name="ticket_fee_gbp" value="2" min="0" max="10000" step=".1" required></label>
+<label>Variable trade fee (bps)<input type="number" name="forward_fee_bps" value="5" min="0" max="1000" step=".1" required></label>
+<label>Known receivable / limit (%)<input type="number" name="receivable_ratio" value="0" min="0" max="100" step="1" required></label>
+<label>Conditional markup (bps)<input type="number" name="contingent_points_bps" value="25" min="0" max="2000" required></label>
+<label>Reservation premium (bps)<input type="number" name="contingent_reservation_bps" value="5" min="0" max="1000" required></label>
+<div class="split"><label>GBP rate %<input type="number" name="gbp_rate" value="4" min="-5" max="30" step=".1" required></label><label>EUR rate %<input type="number" name="eur_rate" value="2" min="-5" max="30" step=".1" required></label></div>
+<label>USD rate %<input type="number" name="usd_rate" value="4" min="-5" max="30" step=".1" required></label>
+<button id="run" type="submit">Run portfolio →</button>
+</form><p class="note">Historical mode uses local files. Run <code>python3 run.py download-portfolio --locations Cologne,Bonn,Aachen</code>. Nonzero known receivables are hypothetical future inflows, not observed premium cashflows.</p><div role="status" id="status"></div>
+</aside><main>
+<div class="intro"><div><p class="eyebrow">MULTI-POLICY · MULTI-CURRENCY</p><h1>Portfolio risk &amp; netting</h1><p>Compare individual orders against pooled FX execution, without mixing currencies.</p></div><button id="export" class="secondary" disabled>Export metrics CSV</button></div>
+<div id="error" role="alert" hidden></div>
+<div id="panel" hidden>
+<div class="kpis" id="kpis"></div>
+<section class="card"><h2>Pooling value</h2><p>Positive numbers indicate savings relative to the corresponding separate strategy. Negative numbers mean pooling or rebalancing cost more.</p><div class="tablewrap"><table><thead><tr><th>Comparison</th><th>Cost saving</th><th>Tickets avoided</th><th>GBP turnover avoided</th><th>FX SD change</th><th>FX ES95 change</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
+<section class="card"><h2>Portfolio hedge performance</h2><p>All strategies on identical synchronized weeks. Lower FX SD and positive cost savings are distinct objectives.</p><div id="bars"></div><div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Extra vs P0</th><th>FX SD</th><th>FX ES95</th><th>SD reduction</th><th>Tickets</th><th>Trading turnover GBP</th><th>Ticket fees</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="card"><h2>Currency-specific exposures</h2><p>Native amounts must not be summed across currencies. Offset is the smaller of known receivables and claims within each maturity bucket.</p><div class="tablewrap"><table><thead><tr><th>Currency</th><th>Claims (native)</th><th>Receivables</th><th>Net liability</th><th>Cashflow offset</th><th>Training P8 hedge</th></tr></thead><tbody id="currency"></tbody></table></div></section>
+<section class="card"><h2>Location validation</h2><p>Models use location-specific training rainfall thresholds. Separate strategy sensitivities exclude receivables.</p><div class="tablewrap"><table><thead><tr><th>Policy</th><th>Currency</th><th>Threshold mm</th><th>Train trigger</th><th>Holdout trigger</th><th>Fixed Brier</th><th>Rolling Brier</th><th>No hedge SD</th><th>Post-trigger SD</th></tr></thead><tbody id="validation"></tbody></table></div></section>
+<section class="card"><h2>Trigger correlation</h2><p>Holdout co-trigger correlation; not a causal weather model.</p><div class="tablewrap"><table id="corr"></table></div></section>
+<section class="card"><h2>Audit timeline</h2><p>Inspect signed trades, grouped by currency and maturity. Negative quantity means sell foreign currency.</p><div class="split"><label>Holdout cohort<select id="week"></select></label><label>Strategy<select id="strategy"></select></label></div><div class="tablewrap"><table><thead><tr><th>Currency</th><th>Cashflow</th><th>Quote</th><th>Settlement</th><th>Phase</th><th>Signed native</th><th>Fee GBP</th><th>FX P&amp;L GBP</th></tr></thead><tbody id="ledger"></tbody></table></div></section>
+<section class="card"><h2>Model limitations</h2><ul id="warnings"></ul></section>
+</div></main></div></body></html>

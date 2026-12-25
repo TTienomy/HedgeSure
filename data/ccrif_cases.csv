@@ -1,0 +1,7 @@
+event,country,event_period,payout_usd,reference_date,date_basis,source_url
+Rainfall event,Trinidad,2022-11-26 to 2022-11-28,1400000,2022-11-28,event-end proxy,https://www.ccrif.org/aboutus/ccrif-spc-payouts
+Tropical Cyclone Philippe,Antigua & Barbuda,2023-10,2880424,2023-10-31,month-end proxy,https://www.ccrif.org/aboutus/ccrif-spc-payouts
+Rainfall event,Guatemala,2024-06-13 to 2024-06-19,6376184,2024-07-01,public payout date,https://www.ccrif.org/news/ccrif-provides-first-payout-2024-government-guatemala-us64-million-associated-rainfall
+Tropical Cyclone Beryl,Grenada,2024-07,548850,2024-07-31,month-end proxy,https://www.ccrif.org/aboutus/ccrif-spc-payouts
+Tropical Cyclone Beryl,Jamaica,2024-07,10278754,2024-07-31,month-end proxy,https://www.ccrif.org/aboutus/ccrif-spc-payouts
+Rainfall event,Honduras,2024-11-14 to 2024-11-19,4665090,2024-11-19,event-end proxy,https://www.ccrif.org/aboutus/ccrif-spc-payouts

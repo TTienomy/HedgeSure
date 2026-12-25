@@ -1,0 +1,775 @@
+% HedgeSure research manuscript (2026-12-25)
+% Self-contained LaTeX source; compile twice with pdfLaTeX.
+% Replace the author/affiliation placeholders before circulation.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx,xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[round,authoryear]{natbib}
+\usepackage{hyperref}
+\usepackage{xurl}
+\hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black,pdftitle={HedgeSure: Liquidity-aware stablecoin receipt routing for cross-border parametric insurance}}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{2em}
+\newcommand{\gbp}{\textit{\char36}} % OT1 Computer Modern sterling glyph
+\newcommand{\yes}{\textcolor{green!40!black}{\textbf{Pass}}}
+\newcommand{\no}{\textcolor{red!65!black}{\textbf{Fail}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\okcell}{\colorbox{green!40!black}{\rule{0pt}{1.2ex}\rule{0.8ex}{0pt}}}
+\newcommand{\badcell}{\colorbox{red!18}{\rule{0pt}{1.2ex}\rule{0.8ex}{0pt}}}
+\newcommand{\indicator}{\mathbb{1}}
+\title{\textbf{Can Stablecoin Settlement Reduce Treasury Funding Requirements?}\\[0.5ex]
+\large HedgeSure: Liquidity-Aware Receipt Routing for Cross-Border Parametric Insurance}
+\author{[Author name]\\[0.25em]\small [Affiliation, if applicable]}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Cross-border parametric insurance combines uncertainty in local-currency claim liabilities with the liquidity demands of foreign-exchange (FX) hedging and settlement. Stablecoin-based receipts may bring funds forward, but they also expose treasury to conversion costs and depegging. This paper introduces HedgeSure, a daily cash-flow simulation with a fixed FX hedging layer, hard credit constraints, collateral requirements, sponsor-return obligations and adaptive routing between a delayed bank rail and immediate USD Coin (USDC) conversion. We compare policies using matched par, historical-close and adverse daily-low valuations of USDC. In an exploratory 2020--2025 development sample, a buffered, stress-aware rolling policy reduces the upper-tail sampled feasible bank-credit floor from \gbp5,125 to \gbp3,625 (29.27\%). A subsequent fixed 29-cohort 2026 temporal holdout evaluates 96 scenario paths under 32 policy--funding--operating configurations. The primary comparison fails: neither the bank-only benchmark at \gbp5,125 nor the proposed policy at \gbp3,750 completes all obligations on time. At equal funding of \gbp5,125, however, all three adaptive policies pass all four operating conditions while the bank-only strategy fails. An extended bank-delay condition also shows lower modeled costs and stablecoin exposure for the stress-aware policy relative to feasible simpler controls. These results support conditional liquidity improvements, not validated reductions in capital requirements or severe-depeg protection. The approach offers an auditable framework for evaluating payment-rail choices subject to treasury feasibility rather than transaction cost alone.
+\end{abstract}
+\noindent\textbf{Keywords:} parametric insurance; stablecoins; cross-border payments; liquidity risk; FX hedging; settlement routing; historical simulation.
+\medskip
+\noindent\textit{Research status: working paper; historical simulation only. No observed policy purchases, executed FX trades or blockchain payments.}
+
+\section{Introduction}
+A cross-border insurer may collect funds in one currency, owe claims in another and report its financial position in a third. Even when its net exposure can be reduced by an FX forward, the timing of claims, receipts, collateral posting and the return of temporary support can determine whether the treasury can meet its obligations. The distinction between economic hedging and cash-flow feasibility matters especially for short-duration, event-contingent contracts. A hedge can reduce an adverse change in the GBP value of a foreign claim without producing spendable GBP before the relevant payment date.
+
+Parametric insurance provides a useful example of this distinction. It pays according to an observable index rather than undertaking a full assessment of each policyholder's realized damage. A precipitation threshold can therefore determine a contractual claim amount, but the index event, its publication, FX conversion and payment posting may occur at different times. This paper considers a stylized multi-location book denominated in EUR and USD and funded by a GBP treasury. The contract and underwriting support are modeled; weather, FX and stablecoin valuation inputs are historical. This separation permits a comparison of alternative operational choices without pretending that market observations describe actual insurance transactions.
+
+Stablecoins are potentially attractive in this setting because a same-day conversion rail may bridge the interval between a receivable becoming due and its posting through a conventional bank. Yet a USD-pegged token is not riskless USD cash. The faster receipt can be smaller after fees and below-par conversion; the transaction may be unnecessary when normal settlement would already cover outstanding obligations. Frequent routing can add costs while consuming liquidity that would otherwise be available for collateral. Cross-border payment infrastructure must therefore be assessed along several dimensions, including cost, speed, access and transparency \citep{cpmi2020}. The central problem here is not to predict the next depeg or replace all bank payments with digital assets. It is to decide when a modeled acceleration of a cash receipt is worth its valuation and fee exposure, given existing funding commitments.
+
+We develop HedgeSure, a research and product prototype that couples a weather-index liability generator, a maturity-bucket FX hedge and an event-driven GBP cash ledger. The main innovation of the research design is the joint evaluation of payment-rail choice, hard credit capacity and completion of obligations over the full cash cycle. The proposed controller considers already observable cash, payable obligations and known scheduled incoming transfers, then compares the expected shortfall and cost of fast and slow receipt routes. A conservative variant reserves forecast headroom and assigns a stress haircut derived from prior market data. These are deliberately interpretable heuristics; the paper does not claim an optimal stochastic control solution.
+
+The study asks three questions:
+\begin{enumerate}
+\item Can adaptive USDC receipt routing improve funding feasibility relative to bank-only and indiscriminate fast-rail policies?
+\item Does conservative headroom in the routing forecast reduce the minimum bank-credit capacity that sustains feasible full-cycle settlement, rather than merely reducing average costs?
+\item Do previous-session low-based stress forecasts provide incremental value beyond the same headroom, especially under slower bank settlement?
+\end{enumerate}
+The initial development experiments show attractive capacity frontiers, but they reuse the same historical market and weather period during policy design. We therefore separate the development evidence from a fixed temporal holdout in 2026. Crucially, the hypothesis that the candidate can reliably operate with a lower bank line is not supported in that holdout. Matched-funding comparisons still reveal operational advantages, and a specific extended-delay scenario provides evidence that stress-aware selection can reduce unnecessary USDC exposure. The paper treats these findings as descriptive, conditional results, not statistical or causal estimates of a population treatment effect.
+
+The remaining sections situate the research in the literature, explain the product and mathematical model, specify the historical data and experimental protocol, present development and temporal holdout results, and discuss implementation, limitations and future evaluation.
+
+\section{Related literature}
+\subsection{Index insurance and timing of contingent liabilities}
+Index insurance can avoid some of the information and transaction costs of loss-based insurance by conditioning a payment on an external observable indicator. In agricultural contexts, however, demand depends in part on the extent to which the index matches the risks faced by policyholders. \citet{gine2008} document participation in rainfall insurance and discuss the importance of mismatch between local losses and indexed protection. \citet{clarke2016} formalizes how basis risk can shape rational demand for index coverage. These studies motivate distinguishing the easily computed index payment from the economic loss suffered by the buyer. HedgeSure models only the former: it does not infer social welfare, uptake or actual weather damage.
+
+For an insurer, a rule-based payoff creates an additional treasury problem. Before the event, the expected liability can guide hedge sizing; after the index becomes available, the liability can be reconciled with the hedge and scheduled for payment. A foreign-currency liability settled after an information delay generates both FX risk and a time-dependent need for cash. Modeling only an expected payoff or annual claim ratio would suppress this timing channel. Our model combines the index-based cash engine with a separate operational settlement simulation.
+
+\subsection{Corporate hedging, funding and liquidity}
+\citet{froot1993} explain how risk management can matter when external financing is costly and internal cash flows are needed to support investment. That perspective motivates evaluating hedge payoffs alongside available funds rather than treating the hedge in isolation. \citet{brunnermeier2009} provide a framework linking market liquidity and funding liquidity, emphasizing that margin requirements and financing constraints can reinforce stress. Although their analysis concerns financial-market participants, the conceptual distinction is relevant to a treasury carrying foreign-currency forwards: reducing mark-to-market FX exposure does not remove the requirement to post cash collateral.
+
+In HedgeSure, the forward strategy is held constant in the main routing tests so that the financing implications of differences in receipt timing are visible. This is a controlled model comparison, not a causal empirical evaluation of actual firms. A fixed hedge schedule also makes it possible to quantify differences in settlement costs without confounding them with a change in hedging strategy.
+
+\subsection{Cross-border payments and stablecoin valuation}
+The cross-border payment roadmap of the Committee on Payments and Market Infrastructures identifies frictions in speed, cost, access and transparency \citep{cpmi2020}. A programmable or token-based rail can change the timing of a transfer, but the end-to-end outcome depends on conversion, custody, liquidity, compliance and the interfaces linking token balances to bank money. A payment recorded on a blockchain is therefore not automatically equivalent to available domestic fiat funds.
+
+The evidence reviewed by \citet{bis2023} shows that maintaining a stablecoin's intended peg is not guaranteed. \citet{du2025} examine the March 2023 stablecoin disruption associated with the failure of Silicon Valley Bank, highlighting links between the banking and stablecoin systems. These observations motivate explicitly charging downside deviations from par to the fast payment rail. HedgeSure assigns no benefit to above-par token prices, and tests an adverse daily-low valuation in addition to daily closes. A low print is a conservative historical mark, not a claim about actual intraday execution; consequently the study is neither a trading backtest nor a study of stablecoin price discovery.
+
+The intersection of these strands is the practical gap addressed here: combining index-contingent liabilities and FX derivatives with funding-constrained choice of settlement rail in one auditable experiment. We do not claim this is the first system in any of the constituent fields. The contribution is an explicit, falsifiable comparison of operating rules, including a negative held-out result, rather than a claim that tokenization necessarily creates liquidity.
+
+\section{Product architecture and mechanism}
+\label{sec:architecture}
+HedgeSure is designed as a treasury decision-support and research workspace rather than an insurer, an exchange or a deployed smart-contract protocol. Figure~\ref{fig:architecture} depicts the modeled process. It distinguishes (i) the liability and hedging layer, (ii) the receipt-routing layer, and (iii) the GBP funding and obligation layer. Historical precipitation and FX information produce the contractual event schedule; the payment controller sees only the current ledger state and the eligible information set, not future cohort outcomes. The receipt routes deliver the same underlying economic receivable at different modeled times and values. The choice applies only to USD receipts, not to payouts or EUR receipts.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+ font=\small,
+ >={Stealth[length=2.2mm]},
+ flow/.style={->,thick,draw=blue!55!black},
+ info/.style={->,dashed,thick,draw=gray!75!black},
+ input/.style={draw=blue!50!black,fill=blue!6,rounded corners=3pt,align=center,minimum width=4.5cm,minimum height=1.0cm,inner sep=4pt},
+ process/.style={draw=blue!50!black,fill=blue!3,rounded corners=3pt,align=center,minimum width=4.5cm,minimum height=1.3cm,inner sep=5pt},
+ router/.style={draw=teal!60!black,fill=teal!10,rounded corners=3pt,align=center,minimum width=6.2cm,minimum height=1.4cm,inner sep=5pt},
+ rail/.style={draw=teal!60!black,fill=white,rounded corners=3pt,align=center,minimum width=4.3cm,minimum height=1.3cm,inner sep=5pt},
+ output/.style={draw=orange!70!black,fill=orange!8,rounded corners=3pt,align=center,minimum width=4.7cm,minimum height=1.25cm,inner sep=5pt}]
+ \node[input] (obs) at (-3.95,0) {\textbf{Weather and FX data}\\ERA5 precipitation; ECB rates};
+ \node[input] (price) at (3.95,0) {\textbf{Kraken USDC/USD data}\\Daily closes and lows};
+ \node[process] (book) at (-3.95,-1.85) {\textbf{Contract / FX engine (D9)}\\Weekly trigger and forward hedge\\Dated claims, receipts, margin};
+ \node[process] (est) at (3.95,-1.85) {\textbf{Prior-information forecast}\\30-day mean haircut, prior lows\\Stress floor (S5)};
+ \node[router] (route) at (0,-4.0) {\textbf{USD receipt routing}\\Compare projected gap-days, then cost\\Use forecast credit headroom (S5 / S5B)};
+ \node[rail] (bank) at (-3.55,-6.2) {\textbf{Bank rail}\\Bank lag: 1--5 business days\\Modeled bank fee};
+ \node[rail] (stable) at (3.55,-6.2) {\textbf{USDC rail}\\Assumed same-day GBP posting\\Fee plus ex-post haircut};
+ \node[router,minimum width=7.1cm] (treas) at (0,-8.5) {\textbf{GBP treasury ledger}\\Opening cash, allowance and claims support\\Cash plus credit; hard limit $B\geq-K$};
+ \node[output] (pay) at (-3.95,-10.7) {\textbf{Obligation servicing}\\Claims, FX, margin, financing, returns};
+ \node[output] (metrics) at (3.95,-10.7) {\textbf{Evidence and controls}\\Shortfalls, costs, funding, audit trail};
+ \draw[flow] (obs)--(book);
+ \draw[info] (price)--(est);
+ \draw[flow] (book.south) |- node[pos=.25,left,font=\scriptsize]{USD receivable} (route.west);
+ \draw[info] (est.south) |- (route.east);
+ \draw[flow] (route.south west) -- (bank.north east);
+ \draw[flow] (route.south east) -- (stable.north west);
+ \draw[flow] (bank.south) |- (treas.north west);
+ \draw[flow] (stable.south) |- (treas.north east);
+ \draw[flow] (book.west) -- ++(-.55,0) |- node[pos=.77,above,font=\scriptsize]{EUR receipts} (bank.west);
+ \draw[info] (price.east) -- ++(.5,0) |- node[pos=.25,right,font=\scriptsize]{Ex-post mark} (stable.east);
+ \draw[info] (treas.east) -- ++(3.8,0) |- node[pos=.20,right,font=\scriptsize]{Ledger state} (route.south east);
+ \draw[info] (book.west) -- ++(-1.15,0) |- node[pos=.87,above,font=\scriptsize]{Dated obligations} (treas.west);
+ \draw[flow] (treas.south west) -- (pay.north);
+ \draw[flow] (treas.south east) -- (metrics.north);
+ \draw[info] (pay.east) -- (metrics.west);
+\end{tikzpicture}}
+\caption{HedgeSure product mechanism. Solid arrows show modeled process and cash-flow paths; dashed arrows show information flow, including ex-post valuation after route choice. FX trades, sponsor support, bank transfer posting and USDC conversion are simulated. EUR receipts always use the bank rail. The product does not execute blockchain settlement.}
+\label{fig:architecture}
+\end{figure}
+
+The implementation creates an auditable journal of fixed contractual events, payment queues, margin targets, actual posted collateral, and receipt-routing decisions. A dashboard can display case results separately for development and validation, including the primary hypothesis failure rather than only the best-performing configuration. The routing layer is replaceable: alternative policies can use the same ledger and historical inputs. An operator can inspect which receipts were redirected, the direct haircut applied, and modeled shortfalls. The evidence package stores manifest and output summaries; the operational prototype is not itself proof of payment-rail finality.
+
+In a future deployment, the proposed product would need regulated banking and token-conversion partners, qualified price sources, transaction controls, identity checks, reconciliation against actual statements, settlement-time guarantees and failover procedures. Those are design requirements rather than implemented features.
+
+\section{Methodology}
+\subsection{Weather-index contracts and GBP valuation}
+Let $k$ index Monday-start weekly cohorts and $i$ index locations. Let $c(i)\in\{\mathrm{EUR},\mathrm{USD}\}$ denote the payout currency. The weekly precipitation index (millimetres of water-equivalent precipitation) is
+\begin{equation}
+ X_{i,k}=\sum_{j=0}^{6}x_{i,k+j}.
+\end{equation}
+Using complete training windows that are available and settled strictly before 1 January 2020, define a location-specific empirical 90th percentile $u_i$. The claim payoff on a policy with native-currency limit $M_i$ is binary:
+\begin{equation}
+ L_{i,k}=M_i\indicator\{X_{i,k}\ge u_i\}.
+ \label{eq:claim}
+\end{equation}
+The study uses $M_i=10{,}000$ native currency units per location, not a common GBP insured amount. This is an illustrative design, not an actuarially priced real contract. Let $p_i^{\rm tr}$ be the training fraction of triggers and $\mathcal H_{i,k}$ the last at most 52 available weekly observations strictly preceding the initial FX quote. A shrinkage-style estimate of trigger probability is
+\begin{equation}
+ \widehat p_{i,k}=
+ \frac{\sum_{h\in\mathcal H_{i,k}}\indicator\{X_{i,h}\ge u_i\}
+       +8p_i^{\rm tr}}{|\mathcal H_{i,k}|+8}.
+\end{equation}
+The pseudo-count of eight is an assumed smoothing constant, not a fitted Bayesian posterior. For a currency and maturity bucket, the realized liability is $L_{c,k}=\sum_{i:c(i)=c}L_{i,k}$ and the expected liability is $H_{c,k}=\sum_{i:c(i)=c}M_i\widehat p_{i,k}$. This pooling is within a cohort, currency and compatible maturity, not unconstrained netting across all future cohorts.
+
+The engine assumes the index becomes available seven calendar days after the end of the observation week. The scheduled claim fixing falls 15 days after the ending Sunday, rolling forward to the next available FX fixing. Initial forwards use the most recent strictly prior fixing before inception; any post-index adjustment uses the first available fixing at or after modeled publication if maturity has not been reached. The assumed publication timing is essential to the information-set discipline; it is not verified historical timestamp data.
+
+Certain receivables are set at 10\% of aggregate policy limits by currency and cohort, split equally between the claim maturity and a separately fixed later maturity seven calendar days afterward, moved to the next available FX fixing. Thus the EUR bucket has 3,000 EUR in total booked receipts and the USD bucket 2,000 USD. These represent synthetic contractual inflows, not observed premiums or claims recoveries. The delayed amount is separately hedged and may not be used as current cash before posting.
+
+\subsection{FX hedging layer (fixed strategy D9)}
+FX is quoted as GBP per unit of the foreign currency. At quote date $t$, with spot $S_{c,t}$ and maturity $T$, the modeled forward rate is calculated under simple covered-interest parity,
+\begin{equation}
+ F_{c,t,T}=S_{c,t}\frac{1+r_{\rm GBP}(T-t)/365}{1+r_c(T-t)/365}.
+ \label{eq:forward}
+\end{equation}
+Rates are fixed illustrative assumptions (GBP 4\%, EUR 2\%, USD 4\% annually). Positive signed notional $q$ buys foreign currency; its modeled cash-settled payoff at maturity is $q(S_{c,T}-F_{c,t,T})$. Fees are 5 basis points of GBP-equivalent turnover plus \gbp2 for each executed forward leg. This is an approximation, not a dealer bid--ask quote or a collateral agreement.
+
+Let $R^m_{c,k}$ be the claim-date receivable and $R^d_{c,k}$ the separately maturing receivable. The initial signed hedge is $H_{c,k}-R^m_{c,k}$, with a separate sale of $R^d_{c,k}$ for the delayed maturity. After index release, define residual $u=L_{c,k}-R^m_{c,k}-(H_{c,k}-R^m_{c,k})$. D9 estimates $v$, the sample variance of settlement spot less post-release forward, using at most 104 previously matured eligible observations of that currency, excluding settlement dates on or after the decision date. With fewer than 20 observations it assigns zero variance. At the adjustment date D9 selects $q^*$ to minimize
+\begin{equation}
+ J(q)=\frac{v(u-q)^2}{2\tau}+a|q|+f\indicator\{q\ne0\},\qquad
+ a=S_{c,t}\frac{b_{\rm FX}}{10^4},
+ \label{eq:d9}
+\end{equation}
+where $\tau=\gbp50$ is a risk-tolerance scale, $f=\gbp2$ and $q$ has the sign of $u$ with $|q|\le|u|$. For $v>0$ the nonzero candidate is
+\begin{equation}
+ q_0=\operatorname{sgn}(u)\max\left(0,|u|-\frac{a\tau}{v}\right).
+\end{equation}
+Trade only if $q_0\ne0$ and $J(q_0)<J(0)$, implying a no-trade region with half-width $a\tau/v+\sqrt{2\tau f/v}$ under the nondegenerate assumptions. If the tenor is zero or $v=0$, no new post-release hedge is made. The objective prices residual risk in GBP units; it is neither an estimate of default probability nor a dynamic optimization over funding.
+
+For each forward leg $j$, initial collateral is 2\% of GBP turnover, and additional variation margin is modeled from adverse forward mark-to-market using the latest strictly prior FX fixing:
+\begin{equation}
+ m_{j,t}=0.02\,V_j+\max\{0,-q_j(F_{c,s(t),T_j}-F_j)\},\quad t<T_j.
+\end{equation}
+Variation margin is applied after trade inception and collateral requirements become zero at maturity. $V_j$ denotes initial GBP turnover, $F_j$ the contracted strike and $s(t)<t$ the prior fixing. Actual posted margin is tracked separately, so the engine never releases collateral that was not posted. The model assumes a simple per-leg collateral rule, not an actual FX derivative credit support annex.
+
+Every rail policy is evaluated with exactly the same D9 hedge, matured receipts and underlying obligations within its period. The primary experiment is consequently about settlement and financing, not whether D9 is better than alternative hedges.
+
+\subsection{Hard-cap daily treasury ledger}
+Let $B_t$ be the GBP balance, positive for cash and negative for drawn credit; $K\ge0$ is the hard bank line. Available payment capacity is $A_t=\max(0,B_t+K)$. For any payment obligation of amount $D$, the immediately payable amount is
+\begin{equation}
+ P=\min\{D,A_t\},\qquad B_t\leftarrow B_t-P.
+ \label{eq:pay}
+\end{equation}
+Unpaid amounts are retained in their respective queues. Existing collateral is released only up to actual posted collateral. Every cash inflow, outflow and queue change is captured at calendar-day resolution. The ledger uses a daily priority of claims, forward losses and execution fees, margin, financing charges, and compulsory sponsor returns. Earlier due items are serviced in the modeled queue order within the priority group. This priority convention is a simulation assumption, not a legal statement.
+
+The opening capital is a one-time \gbp1,000 injection at book initiation; a \gbp30 allowance is credited at each cohort's first quote date. The sponsor supplies confirmed positive net native underwriting liability (translated at the claim-date fixing) according to a support ratio of 100\%. Corresponding negative net exposure gives rise to a scheduled capital return at the later receipt date. Thus claims capital is not generated by a stablecoin rail. A bounded sponsor-return facility may allow deferral of already scheduled distributions, subject to its cap and tenor; excess and expired amounts become compulsory obligations. Deferring a return is not a fresh capital injection. The main sample comparisons set the optional cap to zero, making these returns due rather than freely available to extend the bank line.
+
+Let $D_t$ denote aggregate end-of-day unpaid compulsory obligations and $M_t$ the gap between required and posted collateral. Define the observed daily payment shortfall and related statistics by
+\begin{align}
+ Z_t &= D_t+M_t,\\
+ N_Z &= \sum_t\indicator\{Z_t>\epsilon\},\qquad Z^{\max}=\max_t Z_t,\quad \epsilon=10^{-8}.
+\end{align}
+The peak combined use of bank credit and unreturned support is measured separately as $\max_t[\max(0,-B_t)+U_t]$, where $U_t$ is the remaining deferred capital return (including compulsory return arrears). It can exceed a nominal line; it is not the same as committed capacity. More available credit can change actions, fees and the return path, so feasibility of an adaptive rule need not be monotone in the nominal line.
+
+A run is fully feasible only if (i) no end-of-day shortfall occurs on any ledger date, (ii) structural funding before financing is nonnegative (structural gap no greater than $\epsilon$), (iii) all scheduled capital returns have been completed by the end of the ledger, and (iv) no bank borrowing remains. This is a demanding cash-cycle criterion, not a solvency or regulatory capital ratio. Same-day shortages that disappear before the daily close are not measured as intraday shortfalls.
+
+\subsection{Payment rails and stablecoin valuation}
+The receipt amount $R_t$ is fixed in GBP-equivalent terms when due. The bank rail credits $R_t(1-f_B)$ after $\ell$ business days, using a Monday--Friday posting calendar. The stablecoin rail assumes same-day conversion to spendable GBP; it credits
+\begin{equation}
+ R_t^{S}=R_t\left(1-f_S-\frac{h_t}{10^4}\right),\qquad
+ h_t=\min\{10^4(1-f_S),\max(0,10^4(1-P_t))\},
+ \label{eq:rail}
+\end{equation}
+where $f_S$ is the proportional rail fee and $P_t$ a USDC/USD price. Haircuts and fees are bounded so they cannot exceed the receipt amount. There is no modeled gain for prices above par. This intentionally simplifies receipt conversion into GBP: the preceding native-currency FX fixing establishes the gross GBP amount and the USDC price introduces a multiplicative loss. No separate order-book depth, slippage, network confirmation, conversion leg or USD/GBP execution spread is modeled beyond the specified fees and marks.
+
+We evaluate three matched valuations: par control ($h_t=0$); historical close ($P_t$ is the UTC daily close); and historical low ($P_t$ is the same session's intraday minimum). Close and low are used only after the simulated route is selected; before that choice, the ordinary forecast is the average clipped haircut over the 30 preceding UTC sessions, $\bar h_t$. The controller has no access to the current session's close or low. The low case is an adverse valuation path, not an estimate of executable fills or a worst-possible depeg. A bank-only warm-up is imposed before sufficient price history exists; missing required valuation or forecast dates are rejected rather than filled or simulated.
+
+\subsection{Adaptive routing policies}
+We compare the following rules (Table~\ref{tab:policies}). Bank-only S0 and indiscriminate USDC S1 provide interpretable boundaries. S2 and S3 use static, limited current-day estimates. The principal rolling rule S4 compares two cash paths through the bank posting date, including existing obligations and already known incoming bank receipts but no unobserved future weather, rates, claims or cash releases.
+
+For receipt $r$ due at $t$, let $a\in\{B,S\}$ denote bank or stablecoin. The forecast iterates daily cash, payable queues and daily financing charges to the counterfactual bank posting date $T_B$, with forecast capacity $K_f$. It retains current outstanding obligations, prioritizes claims and includes known posted bank cash; it assumes no new unknown commitments. Define forecast gap-days $G_a$ and incremental forecast cost $C_a^{\rm pred}$:
+\begin{align}
+ G_a&=\sum_{s=t}^{T_B}(D_{a,s}^{\rm pred}),\\
+ C_a^{\rm pred}&=\sum_{s=t}^{T_B}\left(\frac{r_b}{365}\max(0,-B_{a,s}^{\rm pred})
+             +\frac{r_l}{365}Q_{a,s}^{\rm pred}\right)+\phi_a,
+\end{align}
+where $Q_{a,s}^{\rm pred}$ is forecast unpaid claims, $r_b$ is the borrowing rate, $r_l$ the late-claim penalty rate, and $\phi_a$ the applicable bank fee or modeled stablecoin fee plus forecast haircut. Current margin gaps enter the forecast as current obligations; they do not evolve as a simulated future FX path inside this short rolling calculation. Common commitment charges are included in financing queues. Subject to positive bank delay, choose USDC if $G_S<G_B$ or if $G_S=G_B$ and $C_S^{\rm pred}<C_B^{\rm pred}$ (up to the engine tolerance). Otherwise choose bank. Thus liquidity gaps take precedence over predicted operating cost, yet the heuristic remains myopic relative to the full ledger.
+
+The stress-aware S5 policy uses a forecast-only reserve $b$ and haircut floor $h_0$:
+\begin{align}
+ K_f&=\max(0,K-b),\\
+ \widetilde h_t&=\min\{10^4(1-f_S),\max(\bar h_t,h_0,h^{\rm prevlow}_t)\},\
+ h^{\rm prevlow}_t&=\max_{j=1,\ldots,30} h(P_{t-j}^{\rm low}).
+ \label{eq:guard}
+\end{align}
+The default is $b=\gbp250$, $h_0=100$ basis points and a prior-low lookback of 30 completed sessions. The par control removes market-dependent prior haircuts but retains S5's imposed forecast floor. The actual credit line and realized receipt loss are unchanged by the forecast reserve. S5B retains $b=\gbp250$ but sets the additional floor to zero and removes the prior-low term. It retains the ordinary prior-close mean, not an assumption of certain par.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Rail policies and information used. S5B is a control in the temporal holdout; the corresponding buffer-only variants appear in development ablation.}
+\label{tab:policies}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Policy & Rule & Description\\
+\midrule
+S0 & Bank only & All receipts use the bank rail.\\
+S1 & USDC always & All eligible USD receipts use the same-day rail.\\
+S2 & Static cost-aware & Compare approximate financing and claims-delay savings against fee and expected haircut.\\
+S3 & Static feasibility-first & S2 plus routing if immediate receipt reduces projected compulsory shortfall.\\
+S4 & Rolling known cash & Lexicographic ranking of gap-days and cost; ordinary prior-close haircut and full forecast line.\\
+S5 & Buffered stress-aware & S4 with forecast headroom, prior-low stress and haircut floor.\\
+S5B & Buffer-only control & S4 with forecast headroom only, retaining ordinary prior-close expectation.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Economic cost and decision criterion}
+Underlying D9 economic cost $C_{\rm FX}$ comprises gross claims less gross receipts and forward profits plus execution fees. The increment of interest is
+\begin{equation}
+ C_{\rm inc}=C_{\rm total}-C_{\rm FX}
+ =C_{\rm rail}+C_{\rm haircut}+C_{\rm borrow}
+ +C_{\rm commit}+C_{\rm sponsor}+C_{\rm capital}+C_{\rm late}.
+ \label{eq:cost}
+\end{equation}
+Bank interest accrues at 8\% annually on daily drawn balance; bank commitment fees at 1\% on the line; the optional sponsor-return facility costs 1\% on its cap. Capital opportunity cost is 6\% on opening capital and deferred returns; claims-delay cost is 30\% annually on unpaid claims. The latter two are economic assessments rather than additional cash debits. Financing obligations accrue whether paid or unpaid: an unpaid claim or fee does not become a saving. All rates use 365-day accrual and are assumed, not estimated from market financing contracts.
+
+For each setting $\theta$ the three valuations are indexed by $v\in\{\mathrm{par},\mathrm{close},\mathrm{low}\}$. We calculate
+\begin{equation}
+ F(\theta)=\prod_v\indicator\{\text{full-cycle feasibility in }v\},\quad
+ C^*(\theta)=\max_v C_{\rm inc}(\theta,v),\quad
+ Z^*(\theta)=\max_v Z^{\max}(\theta,v).
+\end{equation}
+These are maxima over three stipulated scenarios, not confidence bounds, expected shortfall, or worst cases across all possible paths. Cost savings are reported only when both benchmark and candidate are jointly feasible. When either fails, the feasibility comparison and shortfall diagnostics remain meaningful, but the difference in costs is not an admissible economic saving.
+
+For a tested ordered bank-line grid $\mathcal K$, the minimum feasible sampled line is $K_{\min}=\min\{K\in\mathcal K:F(K)=1\}$. To detect isolated successes we also define an upper-tail sampled floor
+\begin{equation}
+ K_{\rm tail}=\min\{K\in\mathcal K:F(K')=1\ \forall K'\in\mathcal K,\ K'\ge K\},
+ \label{eq:tail}
+\end{equation}
+with undefined values if no such tested line exists. It does not establish monotonicity between observations or specify capital for an actual insurer.
+
+\section{Data, experimental design and validation protocol}
+\subsection{Market and weather inputs}
+Table~\ref{tab:data} summarizes the data. ERA5 is a global retrospective meteorological reanalysis \citep{hersbach2020}. Here the Open-Meteo historical interface supplies daily total precipitation, including rain and snow expressed in water equivalent \citep{openmeteo}. Calling the product a rainfall-index contract is therefore shorthand for a precipitation-index experiment, particularly relevant in colder climates. ERA5 is not an archived forecast available at the simulated quote date; we assume the seven-day observation-release lag, which does not prove real-time availability of the reanalysis.
+
+ECB EUR reference exchange rates are used to derive GBP-per-EUR and GBP-per-USD values \citep{ecb}. If the ECB rates expressed in units per EUR are $x_{\rm GBP}$ and $x_{\rm USD}$, then $S_{\rm EUR}=x_{\rm GBP}$ and $S_{\rm USD}=x_{\rm GBP}/x_{\rm USD}$. The ECB values are references rather than executable prices. The code rolls dates to available fixings but payment posting uses a stylized weekdays-only calendar, without bank holidays or corridor-specific cutoffs.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Data provenance and modeled versus observed inputs.}
+\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}p{2.75cm}X X@{}}
+\toprule
+Series & Role & Qualification\\
+\midrule
+ERA5 via Open-Meteo & Daily precipitation; Cologne, Paris, Dublin, Miami and Houston & Retrospective grid-point reanalysis; hypothetical publication lag.\\
+ECB reference FX & EUR/GBP and derived USD/GBP valuations & Reference rates; not observed hedge executions.\\
+Kraken USDC/USD & UTC daily close and low from \code{USDCUSD\_1440.csv} (2,458 rows; 8 Jan. 2020--30 Sept. 2026) & Single venue; daily marks, not executable conversion rates.\\
+Synthetic contracts & Weekly payout limits, booked receipts, support and return dates, terms & Assumed parameters, not actual company or policyholder records.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The Kraken archive provides historical open, high, low, close, volume and trade count data; the 1,440-minute series corresponds to daily UTC candles \citep{kraken}. The importer validates source labels, daily timestamps, duplicate dates, positive finite prices, low no greater than close, and required coverage. No values are interpolated. In development there are 620 scheduled USD receipts, of which three reside in the bank-only warm-up and 617 are price eligible. The validation period has 58 eligible USD receipts across 31 dates. These are simulated receipt counts, not Kraken trades.
+
+\subsection{Training and chronological separation}
+Threshold and baseline trigger probability estimation uses complete training cohorts before 2020. The development book contains 310 weekly cohort starts from 6 January 2020 to 8 December 2025. All strategies within a book use a common complete sample; receipt coverage is checked to the maximum allowed delay, rather than selecting maturities based on realized prices. Rolling features rely on information dates strictly before the relevant quote or already matured prior observations. This avoids the most direct form of look-ahead, conditional on the chosen publication and settlement conventions.
+
+The development period was examined repeatedly during design. \citet{white2000} warns that repeated data use for model selection can make apparent performance misleading. We accordingly treat all development comparisons as exploratory, regardless of whether the original weather thresholds were fitted on earlier years. There is no multiple-testing correction or probability model for the deterministic scenario counts.
+
+For temporal validation, a frozen configuration (\code{oos\_protocol.json}) evaluates 29 weekly starts from 2 February to 17 August 2026. The weather/FX extension preserves the old cache through 16 January and extends it from 17 January through 30 September 2026; the supplied manifest records a matching training signature and unchanged historical prefix. The evaluation ledger is initialized on 30 January 2026, after the prior ledger ends on 19 January; the final cycle ends 28 September. The new book starts with the same opening funding conventions rather than inheriting the last development cash balance. Data may already have existed before the protocol was specified; this is a historical temporal holdout rather than prospective or independently blinded validation.
+
+\subsection{Development experiments}
+The first comprehensive risk audit (version 0.9) compares S0--S5 over five credit lines (\gbp3,750, \gbp4,000, \gbp5,000, \gbp5,250, \gbp6,000) and two optional sponsor caps (\gbp0, \gbp1,000). With three valuations this is 60 settings or 180 scenario paths, using a three-business-day bank lag, 10-basis-point USDC fee and seven-day sponsor-return deferral tenor. This stage characterizes the effects of mark severity and routing and motivates the finer capacity analysis.
+
+The subsequent robustness study evaluates 132 distinct settings (396 paths). The capacity grid contains 25 bank lines from \gbp3,000 to \gbp6,000 in \gbp125 increments for each of S0, S4 and S5 at base terms and zero optional sponsor cap. Additional guardrail and operating-term variants test the default headroom and stress assumptions. Some settings are shared across stages and are counted once. This ensures a more informative grid than a single apparent optimum, but it remains retrospective development evidence.
+
+\subsection{Held-out design and primary hypothesis}
+The frozen protocol compares S0, S4, S5 and S5B at two bank lines and four term combinations, using three valuations per setting. The four conditions are $(\ell,b_S)=(3,10),(1,10),(5,10),(3,25)$, where $\ell$ is business days and $b_S$ basis points. Optional sponsor capacity remains zero. The experiment yields $4\times2\times4=32$ configurations and $32\times3=96$ scenario paths. The $3$-day, $10$-bps condition is primary.
+
+The prespecified primary comparison asks whether S5 can sustain a \gbp3,750 line relative to S0 at \gbp5,125 while controlling settlement cost, with joint feasibility required for both. In operational form the condition for an admissible reduction is
+\begin{equation}
+ F(\mathrm{S5},3750)=F(\mathrm{S0},5125)=1,
+ \label{eq:primary}
+\end{equation}
+with conditional cost differences reported only thereafter. This is an engineering hypothesis and decision criterion, not a null hypothesis tested against a sampling distribution. A nominal difference of \gbp1,375 is not an achieved capacity saving if either configuration fails. Secondary comparisons hold bank capacity fixed, compare shortfall severity and evaluate whether the stress guardrail adds value relative to S4 and S5B. We do not choose a new winning strategy after examining the temporal results.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Chronology and design of the experiments. Counts refer to settings and deterministic valuation paths, not independent samples.}
+\label{tab:design}
+\begin{tabularx}{\linewidth}{@{}p{2.8cm}p{3.6cm}X r@{}}
+\toprule
+Stage & Cohort starts & Purpose & Paths\\
+\midrule
+Training & Before 1 Jan. 2020 & Fixed thresholds, baseline probabilities; sequential calibration uses prior matured observations & ---\\
+Development risk audit & 6 Jan. 2020--8 Dec. 2025 & Six policies; five bank lines and two sponsor caps & 180\\
+Development robustness & Same 310 cohorts & Dense capacity grid and guardrail/term sensitivities & 396\\
+Temporal holdout & 2 Feb.--17 Aug. 2026 & Frozen four-policy, two-line and four-term design; separate 29-cohort book & 96\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Empirical results: development}
+\subsection{Risk audit and the March 2023 episode}
+The first audit illustrates the danger of interpreting fast settlement as unconditionally beneficial. Of the ten line/cap settings for each of six strategies, the numbers passing all three valuations are 5, 8, 5, 8, 8 and 10 for S0 through S5 respectively. These counts are conditional on the particular configuration grid and are not probabilities. Table~\ref{tab:risk} focuses on the zero-optional-sponsor, \gbp3,750 line to illustrate the valuation channel.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Selected development risk-audit results at \gbp3,750, three-day bank lag and 10-bps stablecoin fee. Costs and losses in GBP, all rounded. Worst days denotes the maximum across valuations.}
+\label{tab:risk}
+\begin{tabular}{@{}lrrrrrrl@{}}
+\toprule
+ & \multicolumn{3}{c}{Incremental settlement cost} & \multicolumn{2}{c}{Direct haircut loss} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Rule & Par & Close & Low & Close & Low & Worst days & Joint\\
+\midrule
+S1 & 1,191.72 & 1,234.20 & 1,681.25 & 40.89 & 462.34 & 15 & \no\\
+S4 & 856.08 & 859.03 & 873.27 & 2.76 & 15.96 & 0 & \yes\\
+S5 & 858.53 & 861.99 & 879.10 & 3.24 & 19.04 & 0 & \yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+S1's policy exposes every eligible USD inflow to token valuation and the accelerated rail fee. It incurs 15 shortfall days in the low-mark path, with a peak of \gbp363.14. S4 and S5 avoid shortfalls at this funding setting despite retaining selected fast receipts; their direct low-mark haircut losses are \gbp15.96 and \gbp19.04 respectively. These results show why a cash controller may prefer delayed par settlement for receipts that are not urgently needed.
+
+The March 2023 event provides a mechanism check rather than a full event study. On 11 March, the supplied Kraken file records a low of $0.874$ and a close of $0.967$, but the simulated book has no USD receipts on that date. On 13 March the model has two USD receipts of approximately \gbp825.43 each and the venue low is $0.9825$. Routing both through USDC would produce roughly \gbp28.89 in direct haircut losses, excluding the rail fee, whereas S4 and S5 use bank on those receipts in the examined setting. Shortfalls in the S1 low-mark path at this line occur in 2024, not during the narrow March 2023 window. The historical depeg thus demonstrates a real price exposure, but its overlap with the portfolio cash schedule determines its simulated impact. Attributing all later arrears to a particular banking crisis would be unwarranted.
+
+\subsection{Capacity frontiers and nonmonotonicity}
+The 25-point dense grid in Table~\ref{tab:frontier} and Figure~\ref{fig:capacity} is more revealing than a single cheapest configuration. Bank-only S0 passes at all sampled lines from \gbp5,125 through \gbp6,000 and fails all lower sampled lines. S4 passes at \gbp3,750 and \gbp4,625 but fails some intermediate higher lines; it also passes at every sampled line from \gbp5,125 onward. Consequently, its isolated minimum is not evidence of a uniformly feasible lower funding regime. The development ledger associates failures at \gbp4,000 and \gbp5,000 with residual margin needs on dates in 2023 and 2024, including in the par valuation. These failures are not explained exclusively by depegging.
+
+S5 passes at all sampled lines from \gbp3,625 upward, or 20 of the 25 tests. Its upper-tail sampled floor is \gbp1,500 below S0, equal to 29.27\% of the bank-only floor. At the first feasible sampled point S5 incurs a worst-scenario incremental cost of \gbp897.83, while its lowest observed feasible worst cost is \gbp879.10 at \gbp3,750. The reserve makes the decision act as if less credit were free, but the actual ledger can still use its entire facility. The seemingly counterintuitive result is consistent with a controller that accelerates some strategically timed inflows before the account is exhausted. It is not a mathematical guarantee of monotone capacity or a validated capital reduction.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Development robustness capacity frontier. Zero optional sponsor capacity; base operating terms. Upper-tail floor applies only to the sampled grid.}
+\label{tab:frontier}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & Jointly & Minimum & Upper-tail & Minimum worst & Line at minimum\\
+Rule & feasible & feasible line & floor & feasible cost & worst cost\\
+\midrule
+S0 & 8/25 & 5,125 & 5,125 & 930.46 & 5,125\\
+S4 & 10/25 & 3,750 & 5,125 & 873.27 & 3,750\\
+S5 & 20/25 & 3,625 & 3,625 & 879.10 & 3,750\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.43cm,y=0.6cm,font=\small]
+\node[above,font=\scriptsize] at (0,0.45) {3,000};
+\node[above,font=\scriptsize] at (5,0.45) {3,625};
+\node[above,font=\scriptsize] at (17,0.45) {5,125};
+\node[above,font=\scriptsize] at (24,0.45) {6,000};
+\node[above,font=\scriptsize] at (12,0.45) {Bank line (GBP)};
+\node[left] at (-0.55,0) {S0};
+\fill[red!18] (-0.45,-0.38) rectangle (0.45,0.38);
+\fill[red!18] (0.55,-0.38) rectangle (1.45,0.38);
+\fill[red!18] (1.55,-0.38) rectangle (2.45,0.38);
+\fill[red!18] (2.55,-0.38) rectangle (3.45,0.38);
+\fill[red!18] (3.55,-0.38) rectangle (4.45,0.38);
+\fill[red!18] (4.55,-0.38) rectangle (5.45,0.38);
+\fill[red!18] (5.55,-0.38) rectangle (6.45,0.38);
+\fill[red!18] (6.55,-0.38) rectangle (7.45,0.38);
+\fill[red!18] (7.55,-0.38) rectangle (8.45,0.38);
+\fill[red!18] (8.55,-0.38) rectangle (9.45,0.38);
+\fill[red!18] (9.55,-0.38) rectangle (10.45,0.38);
+\fill[red!18] (10.55,-0.38) rectangle (11.45,0.38);
+\fill[red!18] (11.55,-0.38) rectangle (12.45,0.38);
+\fill[red!18] (12.55,-0.38) rectangle (13.45,0.38);
+\fill[red!18] (13.55,-0.38) rectangle (14.45,0.38);
+\fill[red!18] (14.55,-0.38) rectangle (15.45,0.38);
+\fill[red!18] (15.55,-0.38) rectangle (16.45,0.38);
+\fill[green!40!black] (16.55,-0.38) rectangle (17.45,0.38);
+\fill[green!40!black] (17.55,-0.38) rectangle (18.45,0.38);
+\fill[green!40!black] (18.55,-0.38) rectangle (19.45,0.38);
+\fill[green!40!black] (19.55,-0.38) rectangle (20.45,0.38);
+\fill[green!40!black] (20.55,-0.38) rectangle (21.45,0.38);
+\fill[green!40!black] (21.55,-0.38) rectangle (22.45,0.38);
+\fill[green!40!black] (22.55,-0.38) rectangle (23.45,0.38);
+\fill[green!40!black] (23.55,-0.38) rectangle (24.45,0.38);
+\node[left] at (-0.55,-1) {S4};
+\fill[red!18] (-0.45,-1.38) rectangle (0.45,-0.62);
+\fill[red!18] (0.55,-1.38) rectangle (1.45,-0.62);
+\fill[red!18] (1.55,-1.38) rectangle (2.45,-0.62);
+\fill[red!18] (2.55,-1.38) rectangle (3.45,-0.62);
+\fill[red!18] (3.55,-1.38) rectangle (4.45,-0.62);
+\fill[red!18] (4.55,-1.38) rectangle (5.45,-0.62);
+\fill[green!40!black] (5.55,-1.38) rectangle (6.45,-0.62);
+\fill[red!18] (6.55,-1.38) rectangle (7.45,-0.62);
+\fill[red!18] (7.55,-1.38) rectangle (8.45,-0.62);
+\fill[red!18] (8.55,-1.38) rectangle (9.45,-0.62);
+\fill[red!18] (9.55,-1.38) rectangle (10.45,-0.62);
+\fill[red!18] (10.55,-1.38) rectangle (11.45,-0.62);
+\fill[red!18] (11.55,-1.38) rectangle (12.45,-0.62);
+\fill[green!40!black] (12.55,-1.38) rectangle (13.45,-0.62);
+\fill[red!18] (13.55,-1.38) rectangle (14.45,-0.62);
+\fill[red!18] (14.55,-1.38) rectangle (15.45,-0.62);
+\fill[red!18] (15.55,-1.38) rectangle (16.45,-0.62);
+\fill[green!40!black] (16.55,-1.38) rectangle (17.45,-0.62);
+\fill[green!40!black] (17.55,-1.38) rectangle (18.45,-0.62);
+\fill[green!40!black] (18.55,-1.38) rectangle (19.45,-0.62);
+\fill[green!40!black] (19.55,-1.38) rectangle (20.45,-0.62);
+\fill[green!40!black] (20.55,-1.38) rectangle (21.45,-0.62);
+\fill[green!40!black] (21.55,-1.38) rectangle (22.45,-0.62);
+\fill[green!40!black] (22.55,-1.38) rectangle (23.45,-0.62);
+\fill[green!40!black] (23.55,-1.38) rectangle (24.45,-0.62);
+\node[left] at (-0.55,-2) {S5};
+\fill[red!18] (-0.45,-2.38) rectangle (0.45,-1.62);
+\fill[red!18] (0.55,-2.38) rectangle (1.45,-1.62);
+\fill[red!18] (1.55,-2.38) rectangle (2.45,-1.62);
+\fill[red!18] (2.55,-2.38) rectangle (3.45,-1.62);
+\fill[red!18] (3.55,-2.38) rectangle (4.45,-1.62);
+\fill[green!40!black] (4.55,-2.38) rectangle (5.45,-1.62);
+\fill[green!40!black] (5.55,-2.38) rectangle (6.45,-1.62);
+\fill[green!40!black] (6.55,-2.38) rectangle (7.45,-1.62);
+\fill[green!40!black] (7.55,-2.38) rectangle (8.45,-1.62);
+\fill[green!40!black] (8.55,-2.38) rectangle (9.45,-1.62);
+\fill[green!40!black] (9.55,-2.38) rectangle (10.45,-1.62);
+\fill[green!40!black] (10.55,-2.38) rectangle (11.45,-1.62);
+\fill[green!40!black] (11.55,-2.38) rectangle (12.45,-1.62);
+\fill[green!40!black] (12.55,-2.38) rectangle (13.45,-1.62);
+\fill[green!40!black] (13.55,-2.38) rectangle (14.45,-1.62);
+\fill[green!40!black] (14.55,-2.38) rectangle (15.45,-1.62);
+\fill[green!40!black] (15.55,-2.38) rectangle (16.45,-1.62);
+\fill[green!40!black] (16.55,-2.38) rectangle (17.45,-1.62);
+\fill[green!40!black] (17.55,-2.38) rectangle (18.45,-1.62);
+\fill[green!40!black] (18.55,-2.38) rectangle (19.45,-1.62);
+\fill[green!40!black] (19.55,-2.38) rectangle (20.45,-1.62);
+\fill[green!40!black] (20.55,-2.38) rectangle (21.45,-1.62);
+\fill[green!40!black] (21.55,-2.38) rectangle (22.45,-1.62);
+\fill[green!40!black] (22.55,-2.38) rectangle (23.45,-1.62);
+\fill[green!40!black] (23.55,-2.38) rectangle (24.45,-1.62);
+\end{tikzpicture}
+\par\smallskip
+\small \okcell\, Jointly feasible \qquad \badcell\, Not jointly feasible
+\caption{Development capacity grid for S0, S4 and S5. Each square represents a line increasing by \gbp125 from \gbp3,000 (left) to \gbp6,000 (right); the last 20 S5 points pass, whereas S4 has two isolated passing points below \gbp5,125.}
+\label{fig:capacity}
+\end{figure}
+
+\subsection{Guardrail and operating-term sensitivity}
+At anchor lines \gbp3,750, \gbp4,000 and \gbp5,000, removal of the forecast headroom leads to only one jointly feasible line out of three even when additional stress forecasts are varied. With the default prior-low and 100-bps floor, buffers of \gbp125, \gbp250 and \gbp500 each pass all three anchor lines. The \gbp250 buffer alone also passes all three anchors. This indicates that the reserve has a substantial role in the development improvements and that the bundled stress forecast should not be credited with the entire frontier change. Because parameter effects are tested on an already examined sample and selected anchor points, the results do not identify an optimal buffer or independently quantify marginal contributions for each component.
+
+The operating-term sensitivity is also important. At the \gbp3,750 line, default S5 passes at the base three-day/10-bps setting, one-day/10-bps, three-day/5-bps and three-day/25-bps. Increasing bank settlement to five business days at 10 bps causes failure: 38 shortfall days and a worst peak shortfall of \gbp362.36. The same policy at \gbp5,250 passes these tested conditions. This suggests that rail timing assumptions materially shape feasibility and that a faster optional rail does not compensate for arbitrarily insufficient working capital. These are selected one-factor term contrasts, not a joint distribution of future fees and delays.
+
+The original \gbp250/100-bps S5 specification was retained for temporal evaluation; results from ablation were not used to replace it with the least costly sampled buffer after seeing the holdout. This protocol provides a more relevant check on whether the exploratory reduction can persist.
+
+\section{Empirical results: temporal holdout}
+\label{sec:oos}
+\subsection{Primary test: lower committed credit}
+Table~\ref{tab:primary} presents the primary result. Both policies fail the all-three feasibility requirement, so the lower-credit hypothesis is not supported. The candidate shows a smaller peak shortfall despite the lower line, but this is insufficient for a claim that the book can sustainably operate with less committed credit. Similarly, although its worst incremental cost is numerically lower, conditional cost savings are undefined under the predeclared criterion. The failed benchmark cannot serve as an admissible economically equivalent alternative.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Primary frozen temporal-holdout comparison, three-day bank lag, 10-bps USDC fee and zero optional sponsor capacity.}
+\label{tab:primary}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Outcome & S0 benchmark & S5 candidate\\
+\midrule
+Committed bank line (GBP) & 5,125 & 3,750\\
+All-three full-cycle feasibility & \no & \no\\
+Worst incremental settlement cost (GBP) & 111.16 & 107.67\\
+Maximum shortfall days & 3 & 3\\
+Worst peak shortfall (GBP) & 540.91 & 405.51\\
+\midrule
+Conditional cost saving & \multicolumn{2}{c}{Undefined --- feasibility gate fails}\\
+Validated capacity saving & \multicolumn{2}{c}{Undefined --- feasibility gate fails}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The negative finding means the 29.27\% development frontier difference cannot be presented as an independently validated capital saving. A shorter test can contain different storm-trigger clusters, FX marks and overlapping receivables from the development sample; a credit line that was adequate in the development ledger can still fail in the new book. The two original weather/FX caches and detailed OOS daily obligation ledgers were not supplied with the summary outputs, so we cannot independently decompose the exact dates and categories responsible for the held-out failure. We do not infer a causal explanation from the aggregate shortfall metrics.
+
+\subsection{Matched-capacity feasibility}
+The matched comparisons clarify what the routing policies do achieve. At base terms with the same \gbp3,750 committed line, S0 reaches a worst peak shortfall of \gbp1,908.76 and 18 shortfall days. S5 has \gbp405.51 and three days, a difference of \gbp1,503.25 or 78.76\% in peak shortfall. Both are infeasible. S4's same-line worst peak is \gbp404.86; S5B equals S5 in this base case. The evidence therefore demonstrates the advantage of routing relative to bank-only, not a universal advantage of S5 over the simpler S4.
+
+At the same \gbp5,125 line, the bank-only baseline fails with three shortfall days, whereas S4, S5 and S5B all complete the ledger without shortfalls in the three valuation treatments. Their worst incremental costs are all \gbp111.81, as compared with \gbp111.16 for the infeasible bank-only path. The approximately \gbp0.66 difference is descriptive, not an estimate of the cost of a feasible bank-only alternative. Across all four operating conditions at this higher line, all three adaptive routing policies pass; S0 fails in every condition. At the lower line all four policies fail every condition. In total 12 of 32 tested settings are feasible, and all twelve are adaptive strategies at the higher line (Table~\ref{tab:matched}). This is not a 37.5\% estimated probability of success: the scenarios and valuations derive from the same underlying realized historical sequence.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Holdout feasibility across operating conditions. Each cell gives the number of passing valuations out of three using the all-three rule (3/3 denotes jointly feasible; 0/3 denotes failure across all three in these results).}
+\label{tab:matched}
+\begin{tabular}{@{}lrrrr|rrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Bank line \gbp3,750} & \multicolumn{4}{c}{Bank line \gbp5,125}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Lag / fee & S0 & S4 & S5 & S5B & S0 & S4 & S5 & S5B\\
+\midrule
+3d / 10 bps & 0/3 & 0/3 & 0/3 & 0/3 & 0/3 & 3/3 & 3/3 & 3/3\\
+1d / 10 bps & 0/3 & 0/3 & 0/3 & 0/3 & 0/3 & 3/3 & 3/3 & 3/3\\
+5d / 10 bps & 0/3 & 0/3 & 0/3 & 0/3 & 0/3 & 3/3 & 3/3 & 3/3\\
+3d / 25 bps & 0/3 & 0/3 & 0/3 & 0/3 & 0/3 & 3/3 & 3/3 & 3/3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.0019cm,font=\small]
+\draw[->] (0,0)--(0,2200) node[above,align=center]{Worst peak shortfall (GBP)};
+\foreach \v in {0,500,1000,1500,2000}{
+  \draw[gray!35] (0,\v)--(10,\v);
+  \node[left,font=\scriptsize] at (0,\v) {\v};
+}
+\fill[blue!60!black] (.7,0) rectangle (1.35,1908.76);
+\fill[teal!65!black] (1.55,0) rectangle (2.2,404.86);
+\fill[teal!65!black] (2.4,0) rectangle (3.05,405.51);
+\fill[teal!65!black] (3.25,0) rectangle (3.9,405.51);
+\fill[blue!60!black] (5.85,0) rectangle (6.5,540.91);
+\foreach \x in {7.025,7.875,8.725}{\fill[teal!65!black] (\x,0) circle[radius=2.2pt];}
+\foreach \x/\name in {1.025/S0,1.875/S4,2.725/S5,3.575/S5B,6.175/S0,7.025/S4,7.875/S5,8.725/S5B}{\node[below,font=\scriptsize] at (\x,0) {\name};}
+\node[above,font=\scriptsize] at (1.025,1908.76) {1,909};
+\node[above,font=\scriptsize] at (1.875,404.86) {405};
+\node[above,font=\scriptsize] at (2.725,405.51) {406};
+\node[above,font=\scriptsize] at (3.575,405.51) {406};
+\node[above,font=\scriptsize] at (6.175,540.91) {541};
+\foreach \x in {7.025,7.875,8.725}{\node[above,font=\scriptsize] at (\x,0) {0};}
+\node[below=15pt] at (2.3,0) {\textbf{\gbp3,750 line}};
+\node[below=15pt] at (7.45,0) {\textbf{\gbp5,125 line}};
+\end{tikzpicture}
+\caption{Worst peak shortfall in the temporal holdout, base terms. Zero indicates no measured shortfall, not a positive liquidity surplus. Labels are rounded to whole GBP. All adaptive policies pass at the higher line and none at the lower line.}
+\label{fig:shortfall}
+\end{figure}
+
+\subsection{Incremental value of stress-aware routing}
+Under the five-business-day delay and 10-bps fee at \gbp5,125 all three adaptive rules satisfy the feasibility gate. Table~\ref{tab:five} gives their costs and low-valuation exposure. S4 and S5B route 55 USD receipts through USDC in the low-mark path, incurring \gbp19.42 in direct haircut losses. S5 routes only two receipts and incurs \gbp0.60 in direct haircut losses. Its worst incremental settlement cost is approximately \gbp5.21 below either feasible alternative (about 2.87\% of the comparator's worst cost, calculated on unrounded values). In the other three conditions, the adaptive policies show identical observed feasibility and worst costs at the high line.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Five-day bank delay in the temporal holdout at \gbp5,125 and 10-bps stablecoin fee. Receipt count and direct haircut loss refer to the historical-low valuation path.}
+\label{tab:five}
+\begin{tabular}{@{}lcrrr@{}}
+\toprule
+Policy & Joint & Worst settlement & USDC receipts & Low-mark\\
+ & feasible & cost (GBP) & (count) & loss (GBP)\\
+\midrule
+S4 & \yes & 181.55 & 55 & 19.42\\
+S5 & \yes & 176.35 & 2 & 0.60\\
+S5B & \yes & 181.55 & 55 & 19.42\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The result is consistent with the proposed mechanism: the stress forecast discourages high-frequency use of fast settlement when a slower bank rail can still cover current known obligations, while the headroom retains some anticipation of future liquidity needs. Because S5 adds the haircut floor and prior-low term together, the holdout cannot identify their separate marginal effects. Its improvement at the extended delay is a conditional comparison of feasible configurations, not evidence of superior performance at every bank lag.
+
+Most importantly, the lowest USDC market low on any holdout USD-receipt date is $0.997$ and none of the 31 receipt dates has a low below $0.995$. There is no actual severe-depeg receipt-date event in this sample. The holdout supports the relevance of risk-aware routing under its modeled conditions, not resilience to a subsequent major depeg or simultaneous market and funding crisis.
+
+\section{Discussion and product implications}
+The central takeaway from the experiment is the distinction between economic ranking and feasibility. A system could achieve a lower aggregate modeled cost by underpaying a required amount or accepting payment delays; such a system is not a comparable alternative to one that clears its obligations. The full-cycle gate and matched-valuation comparison prevent interpreting those cost differences as savings. Under a cash ledger with hard credit limits, the same observation applies to capital: a line is useful only insofar as the payment obligations can actually be met. The holdout failure is therefore a substantive finding rather than a nuisance to be excluded from the paper.
+
+The development capacity surface also shows why a routing rule need not become monotonically feasible as more credit is offered. Increasing the credit line can cause the algorithm to delay receipts it would have accelerated at a smaller limit, affecting the path of subsequent margin funding and sponsor distributions. A more generous line also incurs greater commitment charges. This dependence on decisions and cash timing distinguishes the problem from mechanically increasing the right-hand side of a static capacity constraint. Reporting the sampled upper-tail floor alongside the isolated minimum reduces the risk of relying on a fragile grid point.
+
+For treasury managers, the findings argue for prioritizing the rails' joint funding and cost consequences instead of choosing on nominal transaction fees or speed. A fast-rail receipt can have option-like value when it arrives in time to cover an obligation, but it carries a potentially material loss when the underlying token trades below par. A practical decision aid should present the expected reduction in outstanding obligations, the current and stress-valued receipt amounts, known bank inflows, and the reason for choosing the rail. It should also clearly display whether funding is insufficient regardless of the chosen route.
+
+The negative primary test affects the product's positioning. HedgeSure is best framed as a treasury and liquidity risk management analytics platform for cross-border insurance, not a product proven to replace bank credit or a newly issued stablecoin hedge. Its defensible capabilities are scenario testing, traceable cash-flow accounting, feasibility diagnostics and explicit policy comparison. At matched higher funding the adaptive rules show a clear advantage over bank-only on tested scenarios, while the stress-aware policy has a targeted cost/exposure advantage at extended bank delay. However, simpler policies should remain available baselines; introducing complexity without measurable incremental benefit would weaken adoption and auditability.
+
+A real implementation could separate a read-only simulation service from a regulated payment execution service. A verified index-data ingestion layer would record release timestamps and source provenance. An FX module would maintain matured exposure buckets, approved quotes and derivative settlement schedules. A routing service could consume current bank and custodial balances plus authenticated payable and receivable records; its recommendations would be validated against hard limits, approved counterparties, token conversion quotes, bank cutoffs, and an explicit exception budget. Settlement and reconciliation services would record what actually posted, not merely what a transaction was expected to deliver. Such a production architecture is a prospective design, not a feature claim of the present Python prototype.
+
+\section{Limitations and future work}
+\label{sec:limits}
+\paragraph{Historical construction and evidence lineage.}
+Weather reanalysis can embed retrospective information and does not establish real-time observability. Although features and market estimates are restricted to assumed as-of dates, this cannot eliminate data-vintage effects. FX reference rates are not tradable prices; fixed interest rates and derivative fee/margin terms are assumptions. The current research evidence includes the actual USDC file, supplied case and comparison CSVs, manifests and the simulation source. The original weather/FX caches and detailed held-out event ledgers were not present in the supplied paper evidence. Thus output consistency and recorded manifest hashes can be checked, but this manuscript does not claim an independent raw-data replay or exact attribution of all shortfall dates.
+
+\paragraph{Contract and balance-sheet realism.}
+The weekly book is synthetic, with fixed policy limits, exposure geography, receivable ratios, opening cash, sponsor support and allowance. This omits premium underwriting economics, reserves for insurance losses, customer demand, adverse selection, actual loss basis risk, counterparty credit losses and regulatory capital. The absence of optional sponsor deferral does not mean the treasury operates without pre-agreed underwriting capital. Results describe funding feasibility under those rules, not solvency or a market-priced insurance product.
+
+\paragraph{Rail execution and timing.}
+The model assumes same-day spendable GBP after USDC conversion, whereas real execution could require mint/redemption access, liquidity provision, custody, confirmation and GBP off-ramp settlement. It abstracts from intraday clocks, bank holidays, compliance reviews, outages, redemption restrictions, FX spreads and the correlation between bank disruption and cryptocurrency stress. The single-venue daily low is deliberately adverse but may neither be available as a fill nor capture more severe prices elsewhere. The simplified haircut is not a loss distribution. A future extension should test adverse delays on both rails, explicit conversion depth and fees, realistic cutoff calendars, redemption outages and counterparty events.
+
+\paragraph{Model selection and inference.}
+The development period is reused during design. The 29-week historical holdout is modest, comprises overlapping cash-flow cycles and may have been visible before the fixed protocol was recorded. Its 96 paths represent scenario replays, not independent observations; the paper does not report statistical significance, confidence intervals or p-values. Weather, FX and crypto stress could be jointly dependent. Neither the capacity grid nor the three valuation scenarios exhaust the possible states of the world. No annualization of the 29-week aggregate costs or direct comparison of their magnitudes with the 310-week development totals is appropriate. Sampled failure at a lower line does not identify the true minimum safe capacity for a future book.
+
+\paragraph{Policy extensions.}
+A natural next step is to preserve the frozen result and undertake a genuinely new evaluation, committing the specification, stopping rule and data-vintage policy before observations become available. Exact failure attribution should first use the retained OOS shortfall, receipt and daily ledgers without tuning the holdout. A scenario suite could then generate correlated weather-trigger, FX-margin, bank-delay and token-redemption shocks, with separate reporting for synthetic and historical stress. Multiple geographically and contractually distinct books would test transferability, not just a single sequence. If a valid resampling unit or a generative joint model can be justified, block-based uncertainty assessment or prospective tests could be added. More sophisticated control, including constrained multi-period stochastic programming or model-predictive control, could consider projected obligations, uncertain receipts and the value of holding unused capacity. Any such model should retain bank-only and buffer-only controls and be evaluated on a fresh holdout rather than optimized on the present one.
+
+\section{Conclusion}
+This paper introduces a funding-constrained simulation of cross-border parametric insurance with a fixed FX hedge and adaptive bank/USDC receipt routing. By tracing actual modeled payment queues, margin, funding charges and return of capital support, the framework separates nominal receipt speed from cash-cycle feasibility. The development experiments suggest that a conservative rolling controller can shift the capacity frontier, but the predeclared temporal holdout does not validate that credit reduction. Both the bank-only benchmark at \gbp5,125 and the proposed policy at \gbp3,750 fail the primary full-cycle test. At equal \gbp5,125 credit, all tested adaptive policies pass all four operating conditions; at the lower line they reduce shortfall severity without achieving feasibility. Under extended bank delay, the stress-aware rule also reduces modeled cost and token exposure relative to feasible alternatives. These results justify further investigation of liquidity-aware routing, while ruling out an unqualified capital-saving or severe-depeg-protection claim. HedgeSure's contribution is a testable and transparent operational risk framework in which infeasible cases remain visible.
+
+\section*{Data and code availability}
+The project package \code{HedgeSure-v0.11} contains the Python simulation and research dashboard, the fixed holdout protocol, a Kraken daily-price input, and supplied evidence under \code{web/evidence-data/}. The development robustness evidence is \code{robustness\_cases.csv}, \code{robustness\_capacity.csv}, and \code{robustness\_manifest.json}; the temporal holdout evidence is \code{oos\_cases.csv}, \code{oos\_comparison.csv}, and \code{oos\_manifest.json}. The earlier risk audit output tables and receipt and shortfall records support the development event discussion. These are project files rather than publicly deposited datasets. Exact reproduction from raw weather and FX data requires access to the preserved original and extended caches, appropriate source terms and the archived engine versions. The manuscript's final tables and figures use supplied project outputs (rounded for readability) rather than newly generated market observations. No funding, conflict-of-interest or affiliation details have been asserted; the author should complete those declarations before external circulation.
+
+\appendix
+\section{Assumed numerical parameters}
+\label{app:params}
+\begin{table}[htbp]
+\centering\small
+\caption{Core parameters of the primary experiment. Terms are modeling assumptions unless identified as data.}
+\begin{tabularx}{\linewidth}{@{}p{5.0cm}X@{}}
+\toprule
+Parameter & Setting\\
+\midrule
+Policy limits and locations & 10,000 native units each; EUR: Cologne, Paris, Dublin; USD: Miami, Houston\\
+Trigger / training & Empirical 90th percentile; eligible pre-2020 observations\\
+Probability / FX variance & 52-week lookback; 8 pseudo-observations; 104 matured windows (minimum 20)\\
+Observation and claim fixing & Information lag: Sunday +7 days; scheduled claim date: Sunday +15 days; next fixing\\
+Receipts & 10\% of total native limits; 50\% matched, 50\% seven calendar days later (next fixing)\\
+FX rates / transaction fees & GBP 4\%, EUR 2\%, USD 4\%; 5 bps plus \gbp2 per leg; risk tolerance \gbp50\\
+Margin & 2\% initial margin; adverse prior-fixing variation margin\\
+Opening capital / allowance & \gbp1,000; \gbp30 per cohort; 100\% confirmed positive net support\\
+Credit / commitment / capital rates & 8\%, 1\%, 6\% annualized respectively; 30\% annual late-claim economic charge\\
+Optional sponsor & Cap \gbp0 in primary; 1\% annual fee, seven-day tenor where used\\
+Bank rail & No modeled bank fee; three business days at base\\
+USDC rail & Same-day posting; 10 bps at base; 30 completed UTC sessions for historical forecast\\
+S5 / S5B & \gbp250 forecast buffer each; S5: 100-bps stress floor and prior low; S5B: no additional stress floor/low\\
+Valuations & Matched par, actual market close and actual market low marks\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Full frozen-protocol case diagnostics}
+Table~\ref{tab:allcases} reports the complete 32-case summary from the supplied holdout output, showing the worst incremental cost, maximum number of shortfall days, peak shortfall and full-cycle feasibility across three valuations. Results are rounded independently; differences in the text use unrounded data.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\caption{Complete temporal holdout results (32 settings). Cost and peak shortfall in GBP; days counts are worst across the three valuations.}
+\label{tab:allcases}
+\begin{tabular}{@{}rrlrrrrl@{}}
+\toprule
+Lag (d) & Fee (bps) & Policy & Bank line & Worst cost & Days & Peak shortfall & Joint\\
+\midrule
+3 & 10 & S0 & 3,750 & 101.82 & 18 & 1,908.76 & \no\\
+3 & 10 & S4 & 3,750 & 107.02 & 3 & 404.86 & \no\\
+3 & 10 & S5 & 3,750 & 107.67 & 3 & 405.51 & \no\\
+3 & 10 & S5B & 3,750 & 107.67 & 3 & 405.51 & \no\\
+3 & 10 & S0 & 5,125 & 111.16 & 3 & 540.91 & \no\\
+3 & 10 & S4 & 5,125 & 111.81 & 0 & 0.00 & \yes\\
+3 & 10 & S5 & 5,125 & 111.81 & 0 & 0.00 & \yes\\
+3 & 10 & S5B & 5,125 & 111.81 & 0 & 0.00 & \yes\\
+\midrule
+1 & 10 & S0 & 3,750 & 71.31 & 6 & 1,849.86 & \no\\
+1 & 10 & S4 & 3,750 & 78.41 & 1 & 346.37 & \no\\
+1 & 10 & S5 & 3,750 & 79.39 & 1 & 347.35 & \no\\
+1 & 10 & S5B & 3,750 & 79.39 & 1 & 347.35 & \no\\
+1 & 10 & S0 & 5,125 & 80.23 & 1 & 480.42 & \no\\
+1 & 10 & S4 & 5,125 & 81.15 & 0 & 0.00 & \yes\\
+1 & 10 & S5 & 5,125 & 81.15 & 0 & 0.00 & \yes\\
+1 & 10 & S5B & 5,125 & 81.15 & 0 & 0.00 & \yes\\
+\midrule
+5 & 10 & S0 & 3,750 & 164.85 & 42 & 2,070.51 & \no\\
+5 & 10 & S4 & 3,750 & 171.96 & 7 & 570.92 & \no\\
+5 & 10 & S5 & 3,750 & 167.30 & 7 & 566.20 & \no\\
+5 & 10 & S5B & 3,750 & 171.96 & 7 & 570.92 & \no\\
+5 & 10 & S0 & 5,125 & 176.21 & 7 & 705.65 & \no\\
+5 & 10 & S4 & 5,125 & 181.55 & 0 & 0.00 & \yes\\
+5 & 10 & S5 & 5,125 & 176.35 & 0 & 0.00 & \yes\\
+5 & 10 & S5B & 5,125 & 181.55 & 0 & 0.00 & \yes\\
+\midrule
+3 & 25 & S0 & 3,750 & 101.82 & 18 & 1,908.76 & \no\\
+3 & 25 & S4 & 3,750 & 115.00 & 3 & 411.65 & \no\\
+3 & 25 & S5 & 3,750 & 116.80 & 3 & 413.44 & \no\\
+3 & 25 & S5B & 3,750 & 116.80 & 3 & 413.44 & \no\\
+3 & 25 & S0 & 5,125 & 111.16 & 3 & 540.91 & \no\\
+3 & 25 & S4 & 5,125 & 112.96 & 0 & 0.00 & \yes\\
+3 & 25 & S5 & 5,125 & 112.96 & 0 & 0.00 & \yes\\
+3 & 25 & S5B & 5,125 & 112.96 & 0 & 0.00 & \yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducibility and audit checklist}
+\begin{enumerate}
+\item Preserve the original weather/FX cache through the frozen cutoff and the extended cache through 30 September 2026. Confirm that all historical prefix observations and training signatures match. Do not replace missing inputs with demo data.
+\item Verify that the protocol and engine files match the SHA-256 hashes recorded by the holdout manifest. The project records the protocol hash
+\begin{center}\scriptsize\texttt{b325481cfa21db89beb443df26b9d3325e257b98cd80d4a73423cedba789252d}.\end{center}
+\item Load the source-identified Kraken 1,440-minute USDC/USD series; validate timestamps, coverage and receipt-date forecasts. Use the same input in all three valuations, with the par case setting the realized haircut to zero.
+\item Run the development audit and robustness suite, followed by the separate temporal evaluator using the original and extended caches; consult \code{README\_OOS.md} and the archived program's command-line help for the exact arguments. Keep the output manifests, case CSVs and detailed cash-flow receipts/shortfalls separately. Do not confuse the bundled demo checks with outputs labeled real.
+\item Check the complete fixed cohorts, the 96 valuation paths, 32 unique settings, duplicate absence, and the three-valuation feasibility and cost aggregations. Check cash and receipt reconciliation, collateral actually posted, queue carry-forward and ending balances.
+\item Apply the primary gate before evaluating differences in cost or credit lines. Do not select an alternative winner using this holdout. Publish the number of scenarios that pass and the individual failed obligations where the full ledgers are available. Keep the study's assumptions and evidence version attached to any dashboard export.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+\bibitem[Brunnermeier and Pedersen(2009)]{brunnermeier2009}
+Brunnermeier, M. K. and Pedersen, L. H. (2009).
+Market liquidity and funding liquidity.
+\textit{Review of Financial Studies}, 22(6), 2201--2238.
+\href{https://doi.org/10.1093/rfs/hhn098}{doi:10.1093/rfs/hhn098}.
+
+\bibitem[BIS(2023)]{bis2023}
+Bank for International Settlements (2023).
+\textit{Will the real stablecoin please stand up?}
+BIS Papers No. 141.
+\url{https://www.bis.org/publications/paper-141-will-real-stablecoin-please-stand-up}.
+
+\bibitem[Clarke(2016)]{clarke2016}
+Clarke, D. J. (2016).
+A theory of rational demand for index insurance.
+\textit{American Economic Journal: Microeconomics}, 8(1), 283--306.
+\href{https://doi.org/10.1257/mic.20140103}{doi:10.1257/mic.20140103}.
+
+\bibitem[CPMI(2020)]{cpmi2020}
+Committee on Payments and Market Infrastructures (2020).
+\textit{Enhancing cross-border payments: Building blocks of a global roadmap}.
+CPMI Papers No. 193, Bank for International Settlements.
+\url{https://www.bis.org/publications/enhancing-cross-border-payments-building-blocks-global-roadmap}.
+
+\bibitem[Du et~al.(2025)Du, Sonawane and Watsky]{du2025}
+Du, C., Sonawane, R. and Watsky, C. (2025).
+In the shadow of bank runs: Lessons from the Silicon Valley Bank failure and its impact on stablecoins.
+\textit{FEDS Notes}, Board of Governors of the Federal Reserve System, 17 December.
+\href{https://www.federalreserve.gov/econres/notes/feds-notes/in-the-shadow-of-bank-run-lessons-from-the-silicon-valley-bank-failure-and-its-impact-on-stablecoins-20251217.html}{Federal Reserve research note}..
+
+\bibitem[ECB(n.d.)]{ecb}
+European Central Bank (n.d.).
+Euro foreign exchange reference rates.
+\url{https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html}.
+
+\bibitem[Froot et~al.(1993)Froot, Scharfstein and Stein]{froot1993}
+Froot, K. A., Scharfstein, D. S. and Stein, J. C. (1993).
+Risk management: Coordinating corporate investment and financing policies.
+\textit{Journal of Finance}, 48(5), 1629--1658.
+\href{https://www.nber.org/papers/w4084}{NBER working paper version}.
+
+\bibitem[Gin\'e et~al.(2008)Gin\'e, Townsend and Vickery]{gine2008}
+Gin\'e, X., Townsend, R. and Vickery, J. (2008).
+Patterns of rainfall insurance participation in rural India.
+\textit{World Bank Economic Review}, 22(3), 539--566.
+\href{https://doi.org/10.1093/wber/lhn015}{doi:10.1093/wber/lhn015}.
+
+\bibitem[Hersbach et~al.(2020)]{hersbach2020}
+Hersbach, H., Bell, B., Berrisford, P., et al. (2020).
+The ERA5 global reanalysis.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 146(730), 1999--2049.
+\href{https://doi.org/10.1002/qj.3803}{doi:10.1002/qj.3803}.
+
+\bibitem[Kraken(n.d.)]{kraken}
+Kraken (n.d.).
+Downloadable historical OHLCVT (open, high, low, close, volume, trades) data.
+\href{https://support.kraken.com/articles/360047124832-downloadable-historical-ohlcvt-open-high-low-close-volume-trades-data}{Kraken historical data documentation}..
+
+\bibitem[Open-Meteo(n.d.)]{openmeteo}
+Open-Meteo (n.d.).
+Historical weather API documentation (ERA5 model).
+\url{https://open-meteo.com/en/docs/historical-weather-api?models=era5}.
+
+\bibitem[White(2000)]{white2000}
+White, H. (2000).
+A reality check for data snooping.
+\textit{Econometrica}, 68(5), 1097--1126.
+\href{https://doi.org/10.1111/1468-0262.00152}{doi:10.1111/1468-0262.00152}.
+\end{thebibliography}
+
+\end{document}

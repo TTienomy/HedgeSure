@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+outputs/
+data/real_*.json
+*.tmp
+.DS_Store
+
+# Local market data
+data/oos_2026_cache/
+data/USDCUSD_1440.csv
+Kraken_OHLCVT*
+*.zip
+
+# Generated experiments
+demo_checks*/
+reference_v*/
+
+# Local credentials
+.env
+.env.*
+*.pem
+*.key

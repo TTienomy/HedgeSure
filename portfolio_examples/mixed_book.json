@@ -1,0 +1,7 @@
+[
+  {"id":"DE-Cologne-01","location":"Cologne","currency":"EUR","limit":10000},
+  {"id":"FR-Paris-01","location":"Paris","currency":"EUR","limit":12000},
+  {"id":"IE-Dublin-01","location":"Dublin","currency":"EUR","limit":8000},
+  {"id":"US-Miami-01","location":"Miami","currency":"USD","limit":10000},
+  {"id":"US-Houston-01","location":"Houston","currency":"USD","limit":15000}
+]

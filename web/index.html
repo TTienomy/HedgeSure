@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HedgeSure — Treasury risk workspace</title>
+<link rel="stylesheet" href="workspace.css">
+<script src="workspace.js" defer></script>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <a href="/" class="wordmark"><span class="brandmark">H</span><span><strong>HedgeSure</strong><small>Risk workspace</small></span></a>
+  <nav aria-label="Workspace">
+    <a href="#overview" class="nav-link active">Overview</a>
+    <a href="#validation" class="nav-link">Scenario explorer</a>
+    <a href="#development" class="nav-link">Capital frontier</a>
+    <a href="#audit" class="nav-link">Evidence &amp; lineage</a>
+    <div class="nav-label">Simulation labs</div>
+    <a href="/risk-lab.html">Parametric insurance</a>
+    <a href="/portfolio.html">Portfolio &amp; FX</a>
+    <a href="/decision.html">Hedge decisions</a>
+    <a href="/treasury.html">Treasury liquidity</a>
+    <a href="/routing.html">Settlement routing</a>
+    <a href="/optimization.html">Routing research</a>
+    <a href="/joint.html">Joint funding</a>
+  </nav>
+  <div class="sidebar-footer"><span class="version-dot"></span><div>v0.11 <small>Historical research · not live</small></div></div>
+</aside>
+<main class="main">
+  <header class="topbar"><div class="crumb">Treasury <span>/</span> Research workspace</div><a class="btn-light" href="evidence-data/snapshot.json" download>Download evidence <span aria-hidden="true">↓</span></a></header>
+  <section id="overview" aria-labelledby="page-title">
+    <div class="heading"><div><h1 id="page-title">Liquidity risk overview</h1><p>Cross-border insurance funding, FX hedging and settlement routing.</p></div><div class="source-tag"><span></span> Historical data · modeled cash flows</div></div>
+    <div id="loading" class="loading" role="status">Loading the historical evidence snapshot…</div>
+    <div id="error" class="error-box" hidden role="alert"></div>
+    <div id="dashboard" hidden>
+      <div class="summary-grid">
+        <article class="panel primary" aria-label="Primary out-of-sample result">
+          <div class="panel-top"><h2>Prespecified validation</h2><span id="primaryStatus" class="pill bad">Not supported</span></div>
+          <p class="context" id="period"></p>
+          <div class="pair-grid">
+            <div class="pair"><span class="muted">S0 · Bank only</span><strong id="primaryBankLine"></strong><span id="primaryBankPass" class="pill bad"></span><div class="pair-metric"><span>Worst peak shortfall</span><b id="primaryBankPeak"></b></div><div class="pair-metric"><span>Shortfall days</span><b id="primaryBankDays"></b></div></div>
+            <div class="pair"><span class="muted">S5 · Dynamic + guardrails</span><strong id="primaryS5Line"></strong><span id="primaryS5Pass" class="pill bad"></span><div class="pair-metric"><span>Worst peak shortfall</span><b id="primaryS5Peak"></b></div><div class="pair-metric"><span>Shortfall days</span><b id="primaryS5Days"></b></div></div>
+          </div>
+          <div class="notice"><strong>Capital savings not established.</strong> Both fixed configurations failed full-cycle feasibility. Lower modeled cost is not evidence of sustainable funding.</div>
+        </article>
+        <article class="panel supporting">
+          <div class="panel-top"><h2>Matched capital</h2><span class="pill neutral">Secondary analysis</span></div>
+          <p class="context">The same £3,750 bank line · 3-day settlement</p>
+          <div class="big-value" id="matchedReduction"></div><p class="metric-note">lower worst-case peak shortfall with S5 vs S0</p>
+          <div id="matchedBars" class="match-bars"></div>
+          <div class="mini-note">Neither low-line strategy is fully feasible.</div>
+          <hr>
+          <div class="split-stat"><div><span class="muted">S0 shortfall days</span><strong id="matchedBankDays"></strong></div><div><span class="muted">S5 shortfall days</span><strong id="matchedS5Days"></strong></div></div>
+        </article>
+      </div>
+      <div class="kpis">
+        <article class="panel kpi"><span>Evaluation cohorts</span><strong id="kCohorts"></strong><small>2026 temporal holdout</small></article>
+        <article class="panel kpi"><span>Completed scenario paths</span><strong id="kPaths"></strong><small>3 marks per funding setting</small></article>
+        <article class="panel kpi"><span>Jointly feasible settings</span><strong id="kPass"></strong><small>All three valuations must pass</small></article>
+        <article class="panel kpi"><span>USD receipt dates below $0.995</span><strong id="kDepeg"></strong><small id="kMin"></small></article>
+      </div>
+    </div>
+  </section>
+  <div id="details" hidden>
+    <section id="validation" class="section" aria-labelledby="validation-title">
+      <div class="section-heading"><div><h2 id="validation-title">Scenario explorer</h2><p>Explore the frozen 2026 test grid. These controls filter completed results; they do not tune or rerun policies.</p></div></div>
+      <div class="panel explorer">
+        <div class="filters">
+          <label>Bank credit line<select id="credit"></select></label>
+          <label>Operating terms<select id="condition"></select></label>
+          <div class="filter-status"><span class="subtext">All-scenario feasible</span><strong id="scenarioPass"></strong></div>
+        </div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th>Policy</th><th>Feasibility</th><th title="Max cost across the 3 modeled valuations">Worst cost</th><th>Shortfall days</th><th>Peak shortfall</th><th>Stable receipts¹</th><th>Haircut loss¹</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
+        <p class="footnote">¹ Historical daily-low valuation. The low is an adverse mark, not an actual fill. Cost is incremental settlement cost; values for failed configurations are not funding savings.</p>
+        <div class="investigation">
+          <div><h3>Worst peak shortfall</h3><p class="context">Common scale in GBP · lower is better</p><div id="shortfallBars"></div></div>
+          <div class="scenario-detail"><h3 id="policyDetailTitle">Valuation detail</h3><p id="policyDescription" class="context"></p><div id="valuationRows" class="valuation-list"></div><p class="footnote">Select a policy from the table to inspect its three valuation paths.</p></div>
+        </div>
+      </div>
+      <article class="panel operating-feature"><div><h3>Extended bank settlement</h3><p class="context">5 business days · 10 bps · £5,125 line · retrospective secondary comparison</p><p id="fiveDaySummary"></p><button type="button" class="btn-secondary" id="viewFive">Inspect this scenario</button></div><div class="feature-stats"><div><span>Stablecoin receipts</span><strong id="fiveReceipts"></strong></div><div><span>Daily-low haircut loss</span><strong id="fiveHaircut"></strong></div><div><span>Worst modeled cost</span><strong id="fiveCost"></strong></div></div></article>
+    </section>
+    <section id="development" class="section" aria-labelledby="development-title">
+      <div class="section-heading"><div><h2 id="development-title">Development capital frontier</h2><p>2020–2025 exploratory holdout · 25 discrete bank lines · 3-day settlement · 10 bps · no extra sponsor.</p></div><span class="pill amber">Used for development · not independent</span></div>
+      <div class="panel">
+        <div class="frontier-key"><span><i class="key-pass"></i> All three feasible</span><span><i class="key-fail"></i> At least one failed</span></div>
+        <div class="frontier-scroll"><div id="frontier"></div></div>
+        <div class="frontier-axis"><span>£3,000</span><span>£4,500</span><span>£6,000</span></div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th>Policy</th><th>Joint passes</th><th>Minimum sampled line</th><th>Upper-tail sampled floor</th><th>Lowest feasible worst cost</th></tr></thead><tbody id="frontierSummary"></tbody></table></div>
+        <div id="frontierDetail" class="frontier-detail" role="status"></div>
+        <p class="footnote">Upper-tail floor means every tested higher line also passes; it does not guarantee untested intermediate lines. No new frontier was estimated in 2026.</p>
+      </div>
+      <div class="grid-2">
+        <article class="panel"><h3>Guardrail ablation · development</h3><p class="context">Joint passes out of three fixed anchor lines (£3,750 / £4,000 / £5,000).</p><div id="ablationRows"></div><p class="footnote">Removing forecast headroom reintroduces failures; the low-history forecast and floor were not individually necessary for feasibility at these anchors.</p></article>
+        <article class="panel"><h3>Interpretation</h3><p>The development frontier showed a £1,500 gap in upper-tail sampled floors. That gap is not replicated by the prespecified 2026 comparison.</p><p>The five-day term result illustrates a conditional role for S5's additional forecast features; it does not prove a depeg-prediction ability.</p><p class="notice">Do not optimize a new capital line on the 2026 test. Treat it as validation evidence, not a new training set.</p></article>
+      </div>
+    </section>
+    <section id="audit" class="section" aria-labelledby="audit-title">
+      <div class="section-heading"><div><h2 id="audit-title">Evidence &amp; lineage</h2><p>Inspect the frozen configuration and original supplied outputs.</p></div></div>
+      <div class="grid-2">
+        <article class="panel"><h3>Integrity checks</h3><div id="checkList" class="check-list"></div><p class="footnote">These checks reconcile the supplied summary files and code/price checksums. They do not independently rerun the underlying ledger or verify all source observations.</p></article>
+        <article class="panel"><h3>Scope and limitations</h3><dl class="scope" id="scope"></dl><p class="footnote">ERA5 retrospective weather; ECB reference FX; Kraken close / daily low. All insurance and funding obligations are modeled, not real contracts. The bank calendar is weekday-based. No on-chain transactions take place.</p></article>
+      </div>
+      <article class="panel evidence-files"><h3>Source outputs</h3><p class="context">Original supplied CSV/JSON snapshots, with SHA-256 identifiers.</p><div id="fileList"></div><a class="btn-secondary" href="evidence-data/research_summary.md" download>Download research summary ↓</a></article>
+    </section>
+  </div>
+  <footer class="page-footer">HedgeSure · Research prototype · No live prices, orders, executable hedge quotes or financial guarantees.</footer>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HedgeSure — Risk Lab</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="logo" aria-hidden="true">H</div><div><strong>HedgeSure</strong><small>Cross-border risk lab · v0.4</small></div></div><a href="/portfolio.html">Portfolio lab ↗</a><a href="/decision.html">Decision lab ↗</a><a href="/treasury.html">Liquidity lab ↗</a><a href="/joint.html">Joint funding v0.8 ↗</a><a href="/optimization.html">Research v0.7 ↗</a><a href="/routing.html">Settlement routing ↗</a><span id="sourceBadge" class="badge amber">Demo · Synthetic data</span><a href="/">Risk workspace</a></header>
+<div class="shell">
+<aside class="side">
+  <h2>Experiment settings</h2>
+  <form id="experiment">
+    <label>Data mode<select name="source"><option value="demo">Offline demo · synthetic</option><option value="real">Historical · ECB + ERA5</option></select></label>
+    <label>Insured location<select name="location"><option>Cologne</option><option>Bonn</option><option>Aachen</option></select></label>
+    <label>Policy limit (€)<input name="payout" type="number" min="1" max="100000000" step="100" value="10000" required></label>
+    <label>Rainfall threshold percentile<select name="percentile"><option value=".8">80th</option><option value=".9" selected>90th</option><option value=".95">95th</option><option value=".99">99th</option></select></label>
+    <div class="split">
+      <label>GBP rate %<input name="gbp_rate" type="number" min="-5" max="30" step=".1" value="4" required></label>
+      <label>EUR rate %<input name="eur_rate" type="number" min="-5" max="30" step=".1" value="2" required></label>
+    </div>
+    <label>Forward fee (bps)<input name="forward_fee_bps" type="number" min="0" max="1000" step="1" value="5" required></label>
+    <label>Contingent strike markup (bps)<input name="contingent_points_bps" type="number" min="0" max="2000" step="1" value="25" required></label>
+    <label>Unconditional reservation premium (bps)<input name="contingent_reservation_bps" type="number" min="0" max="1000" step="1" value="0" required></label>
+    <label>Additional settlement lag (calendar days)<select name="settlement_delay_days"><option value="0">0 · v0.1 comparable</option><option value="3">3 days</option><option value="7">7 days · post-trigger test</option></select></label>
+    <label>FX call option limit fraction (0–1)<input name="option_ratio" type="number" min="0" max="1" step=".05" value="1" required></label>
+    <label>Rolling lookback (weeks)<input name="lookback" type="number" min="4" max="520" value="52" required></label>
+    <button type="submit" id="run">Run backtest <span aria-hidden="true">→</span></button>
+  </form>
+  <p class="note">Real mode requires a local download: <code>python3 run.py download --location Cologne</code>. Rates and contingent markup are assumptions in both modes.</p>
+  <div id="status" role="status"></div>
+</aside>
+<main>
+  <div class="intro"><div><p class="eyebrow">INSURANCE × FX HEDGING</p><h1>Parametric risk laboratory</h1><p>Compare ten hedging strategies, pricing scenarios and settlement rails.</p></div><button id="export" class="secondary" disabled>Export CSV</button></div>
+  <div id="error" role="alert" hidden></div>
+  <div id="panel" hidden>
+    <div class="kpis">
+      <article class="kpi"><span>Training windows</span><strong id="train">—</strong><small>2010–2019</small></article>
+      <article class="kpi"><span>Test windows</span><strong id="test">—</strong><small>2020–2025</small></article>
+      <article class="kpi"><span>Trigger threshold</span><strong id="threshold">—</strong><small>7-day rainfall</small></article>
+      <article class="kpi"><span>Realized triggers</span><strong id="events">—</strong><small id="prob">—</small></article>
+    </div>
+    <section class="card"><div class="sectionhead"><div><h2>Hedge performance</h2><p>Lower residual FX volatility is better; claims-tail expense is a separate measure.</p></div></div>
+      <div id="bars" aria-label="FX residual SD by strategy"></div>
+      <div class="tablewrap"><table><thead><tr><th>Strategy</th><th>Total net cost</th><th>Extra vs M0</th><th>FX residual SD</th><th>FX SD reduction</th><th>FX ES 95%</th><th>Claims ES 95%</th><th>No-claim cost %</th><th>Avg hedge €</th><th>Premium (FV)</th><th>Post-trigger trades</th></tr></thead><tbody id="metrics"></tbody></table></div>
+      <p class="foot">Residual FX cost = net GBP expense − actual EUR claim × ordinary forward proxy. ES is the average of the worst 5% of weekly expenses.</p>
+    </section>
+    <section class="card"><h2>Model diagnostics</h2><p>Training-only estimates and timing checks.</p><div id="diagnostics" class="diagnostics"></div></section>
+    <section class="card"><div class="sectionhead"><div><h2>Conditional forward pricing stress</h2><p>Markup applies on claims. Reservation premium is paid on every policy; neither is a market quote.</p></div><label class="chartlabel">Reservation bps<select id="reserveFilter"></select></label></div>
+      <div class="tablewrap"><table><thead><tr><th>Conditional markup</th><th>Extra vs M0</th><th>Total premium (FV)</th><th>FX SD</th><th>FX ES95</th><th>FX SD reduction</th><th>Claims ES95</th></tr></thead><tbody id="priceGrid"></tbody></table></div><p id="priceNote" class="foot"></p>
+    </section>
+    <section class="card"><div class="sectionhead"><div><h2>Residual FX cost over time</h2><p>Cumulative net expenses relative to the matched-claim forward benchmark.</p></div><label class="chartlabel">Strategy <select id="chartStrategy"></select></label></div>
+      <p class="foot">Shared vertical scale across all strategies; horizontal axis is policy inception.</p><canvas id="line" role="img" aria-label="Cumulative residual FX costs"></canvas><div id="legend"></div>
+    </section>
+    <section class="card"><div class="sectionhead"><div><h2>Historical payout replay · CCRIF</h2><p>Published USD amounts; hypothetical GBP hedges and valuation dates.</p></div></div>
+      <div class="tablewrap"><table><thead><tr><th>Event / country</th><th>Reference date</th><th>Actual payout USD</th><th>Unhedged GBP</th><th>Hypothetical hedged GBP</th><th>Difference</th></tr></thead><tbody id="replay"></tbody></table></div><p class="foot" id="replayNote"></p>
+    </section>
+    <section class="card"><h2>Settlement sandbox</h2><p>Compare illustrative payment fees and trigger a fiat fallback if assumed stablecoin redemption loss exceeds your tolerance. No transfer takes place.</p>
+      <div class="policy-replay"><label>Replay a test-period policy <select id="policyWeek"></select></label><div id="policyDetail"></div><button id="loadPolicy" class="secondary" type="button">Use claim in settlement</button></div>
+      <form id="settlement" class="settlementform">
+        <label>Claim €<input name="claim" type="number" min="0" value="10000" required></label>
+        <label>GBP per EUR<input name="gbp_per_eur" type="number" step=".001" min=".001" value=".85" required></label>
+        <label>Stablecoin loss %<input name="depeg_pct" type="number" min="0" max="99" step=".1" value=".2" required></label>
+        <label>Fallback threshold %<input name="threshold" type="number" min="0" max="100" step=".1" value=".5" required></label>
+        <label>Bank fee %<input name="bank_pct" type="number" min="0" max="100" step=".1" value=".8" required></label>
+        <label>Bank fixed £<input name="bank_fixed" type="number" min="0" step=".1" value=".5" required></label>
+        <label>Stablecoin fee %<input name="stable_pct" type="number" min="0" max="100" step=".1" value=".5" required></label>
+        <label>Stablecoin fixed £<input name="stable_fixed" type="number" min="0" step=".05" value=".25" required></label>
+        <label class="check"><input name="stable_failed" type="checkbox"> Stablecoin rail unavailable</label>
+        <button type="submit">Evaluate settlement</button>
+      </form>
+      <div id="settleResult" class="settle-result" role="status"></div>
+    </section>
+    <section class="card"><h2>Data lineage & limitations</h2><ul id="warnings"></ul><details><summary>Data source URLs / generation settings</summary><pre id="provenance"></pre></details></section>
+  </div>
+</main>
+</div>
+</body>
+</html>
